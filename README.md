@@ -1,6 +1,6 @@
 # typooo
 
-typooo is a focused typing tutor with guided practice, lessons, and progress tracking.
+typooo is a focused typing tutor with guided practice, lessons, and progress tracking. Every lesson is designed to help you improve your typing speed and accuracy. The app is built with [SvelteKit](https://kit.svelte.dev/) and deployed to GitHub Pages.
 
 ## Deploying to GitHub Pages
 
