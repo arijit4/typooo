@@ -169,8 +169,17 @@ export function generateText(req: TextRequest): string {
       const picks = shuffle(rng, SENTENCES).slice(0, count);
       return picks.join(" ");
     }
-    case "quote":
-      return `"${pick(rng, SENTENCES).replace(/^["']|["']$/g, "")}"`;
+    case "quote": {
+      const sentences: string[] = [];
+      let wordCount = 0;
+      for (const sentence of shuffle(rng, SENTENCES)) {
+        const clean = sentence.replace(/^["']|["']$/g, "");
+        sentences.push(clean);
+        wordCount += clean.trim().split(/\s+/).length;
+        if (wordCount >= 25) break;
+      }
+      return `"${sentences.join(" ")}"`;
+    }
     case "paragraph": {
       const target = req.count ?? 40;
       let text = "";

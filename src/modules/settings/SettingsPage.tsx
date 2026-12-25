@@ -145,7 +145,7 @@ function DataActions() {
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `typewise-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `typooo-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setMsg({ tone: "ok", text: "Backup downloaded." });
@@ -166,9 +166,6 @@ function DataActions() {
   return (
     <div className="py-4">
       <div className="mb-3 text-sm font-medium">Your data</div>
-      <p className="mb-4 max-w-lg text-xs text-muted">
-        Progress, streaks, settings and statistics are stored on this device. Export a backup to move them elsewhere or keep them safe.
-      </p>
       <div className="flex flex-wrap gap-2">
         <Button icon="download" onClick={doExport}>
           Export data
@@ -205,7 +202,7 @@ function DataActions() {
       <ConfirmDialog
         open={confirmReset}
         title="Reset all data?"
-        body="This permanently deletes your progress, streaks, statistics and settings on this device. Export a backup first if you want to keep them."
+        body="This permanently deletes your progress, streaks, statistics and settings. Export a backup first if you want to keep them."
         confirmLabel="Reset everything"
         onCancel={() => setConfirmReset(false)}
         onConfirm={async () => {

@@ -67,6 +67,10 @@ body,
 #root {
   height: 100%;
 }
+html,
+body {
+  overscroll-behavior: none;
+}
 html {
   font-size: 15px;
 }

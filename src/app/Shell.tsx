@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { AboutPage } from "@/features/pages/AboutPage";
 import { LessonPage, LevelsPage } from "@/features/pages/LevelsPage";
 import { PlanPage, TaskPage } from "@/features/pages/PlanPage";
 import { PracticePage } from "@/features/pages/PracticePage";
@@ -12,10 +13,10 @@ import { useStore } from "./store";
 
 const NAV: { id: string; label: string; icon: IconName }[] = [
   { id: "practice", label: "Practice", icon: "keyboard" },
-  { id: "levels", label: "Levels", icon: "layers" },
   { id: "plan", label: "10-Day Plan", icon: "calendar" },
   { id: "progress", label: "Progress", icon: "chart" },
   { id: "settings", label: "Settings", icon: "settings" },
+  { id: "about", label: "About", icon: "info" },
 ];
 
 function HeaderButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
@@ -63,6 +64,9 @@ export function Shell() {
 
   let page: ReactNode;
   switch (section) {
+    case "about":
+      page = <AboutPage />;
+      break;
     case "levels":
       page = path[1] ? <LessonPage key={path[1]} lessonId={path[1]} navigate={navigate} /> : <LevelsPage navigate={navigate} />;
       break;
@@ -103,9 +107,9 @@ export function Shell() {
           >
             <Icon name={drawerOpen ? "x" : "menu"} />
           </button>
-          <a href="#/practice" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="Typewise home">
+          <a href="#/practice" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="typooo home">
             <Logo />
-            <span>Typewise</span>
+            <span>typooo</span>
           </a>
           <div className="ml-auto flex items-center gap-1">
             <a
@@ -148,7 +152,7 @@ export function Shell() {
           >
             <div className="mb-5 flex items-center gap-2.5 px-2 font-semibold">
               <Logo />
-              <span>Typewise</span>
+              <span>typooo</span>
             </div>
             <nav aria-label="Main" className="flex flex-col gap-1">
               {NAV.map((n) => {
@@ -185,7 +189,6 @@ export function Shell() {
           {page}
         </div>
       </main>
-      {section !== "practice" && <footer className="chrome px-4 pb-6 text-center text-xs text-muted">Data is stored locally in your browser.</footer>}
     </div>
   );
 }

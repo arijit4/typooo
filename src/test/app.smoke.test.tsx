@@ -59,7 +59,7 @@ describe("app smoke", () => {
   });
 
   it("renders every page without crashing", async () => {
-    for (const route of ["levels", "plan", "plan/1/a", "progress", "settings", "levels/code-3"]) {
+    for (const route of ["levels", "plan", "plan/1/a", "progress", "settings", "about", "levels/code-3"]) {
       window.location.hash = `#/${route}`;
       const { unmount } = render(<App />);
       await waitFor(() => expect(document.querySelector("main")).not.toBeNull());
@@ -92,8 +92,10 @@ describe("app smoke", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getByRole("button", { name: "Open navigation" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    fireEvent.click(screen.getByRole("link", { name: "Levels" }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Levels" })).toBeTruthy());
+    expect(screen.queryByRole("link", { name: "Levels" })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "About" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "About typooo" })).toBeTruthy());
+    expect(screen.getByText(/typooo does not send them anywhere/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     fireEvent.click(screen.getByRole("link", { name: "Practice" }));

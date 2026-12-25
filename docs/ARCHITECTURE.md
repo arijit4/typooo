@@ -1,4 +1,4 @@
-# Typewise - architecture proposal
+# typooo - architecture proposal
 
 ## Principles
 

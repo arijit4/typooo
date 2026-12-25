@@ -32,8 +32,12 @@ describe("generateText", () => {
     expect(t.split(" ")).toHaveLength(10);
   });
 
-  it("generates a quoted sentence", () => {
-    expect(generateText({ kind: "quote", seed: 1 })).toMatch(/^".+"$/);
+  it("generates quotes with at least 25 words", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const quote = generateText({ kind: "quote", seed });
+      expect(quote).toMatch(/^".+"$/);
+      expect(quote.slice(1, -1).trim().split(/\s+/).length).toBeGreaterThanOrEqual(25);
+    }
   });
 
   it("emits code with indentation intact", () => {
