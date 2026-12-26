@@ -35,7 +35,7 @@ function Hand({ side, active, shiftFinger }: { side: "l" | "r"; active?: FingerI
   const render = (type: FingerType, el: (fill: string) => ReactNode, key: string) => {
     const s = state(type);
     return (
-      <g key={key} className="hand-finger" data-active={s === "active" ? "true" : undefined}>
+      <g key={key} className="hand-finger" data-active={s !== "rest" ? "true" : undefined}>
         {el(fillFor(type, s))}
       </g>
     );

@@ -34,6 +34,9 @@ describe("app smoke", () => {
     window.location.hash = "#/practice";
     render(<App />);
     await waitFor(() => expect(document.querySelector(".tt")).not.toBeNull());
+    const starLink = screen.getByRole("link", { name: "Star typooo on GitHub" });
+    expect(starLink.getAttribute("href")).toBe("https://github.com/arijit4/typooo");
+    expect(starLink.getAttribute("target")).toBe("_blank");
     fireEvent.click(screen.getByRole("button", { name: "Words" }));
     await waitFor(() => expect(chars().split(" ")).toHaveLength(25));
     const text = chars();

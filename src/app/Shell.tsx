@@ -113,6 +113,17 @@ export function Shell() {
           </a>
           <div className="ml-auto flex items-center gap-1">
             <a
+              href="https://github.com/arijit4/typooo"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Star typooo on GitHub"
+              title="Star typooo on GitHub"
+              className="flex h-9 items-center gap-2 rounded-xl border border-border bg-surface px-2.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-fg sm:px-3"
+            >
+              <Icon name="star" size={17} />
+              <span className="hidden md:inline">Star on GitHub</span>
+            </a>
+            <a
               href="#/progress"
               className="mr-1 flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-sm"
               title={`Daily goal: ${Math.floor(todaySec / 60)} of ${settings.dailyGoalMinutes} min. Best streak ${streak.best}.`}

@@ -15,8 +15,9 @@ describe("finger map", () => {
     expect(locateChar(qwerty, ";")?.finger).toBe("rp");
   });
 
-  it("maps R to the left middle finger", () => {
-    expect(locateChar(qwerty, "r")?.finger).toBe("lm");
+  it("maps R to the left index finger", () => {
+    expect(locateChar(qwerty, "r")?.finger).toBe("li");
+    expect(locateChar(qwerty, "R")).toMatchObject({ finger: "li", shift: true, shiftFinger: "rp", shiftKeyId: "shiftR" });
   });
 
   it("uses the opposite hand for Shift", () => {

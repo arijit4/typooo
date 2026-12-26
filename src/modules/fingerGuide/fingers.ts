@@ -27,7 +27,7 @@ export const fingerType = (f: FingerId): FingerType =>
 /** Which finger presses each column, per row. Position based, so it holds for any layout. */
 const FINGER_GRID: FingerId[][] = [
   ["lp", "lp", "lr", "lm", "li", "li", "ri", "ri", "rm", "rr", "rp", "rp", "rp"],
-  ["lp", "lr", "lm", "lm", "li", "ri", "ri", "rm", "rr", "rp", "rp", "rp", "rp"],
+  ["lp", "lr", "lm", "li", "li", "ri", "ri", "rm", "rr", "rp", "rp", "rp", "rp"],
   ["lp", "lr", "lm", "li", "li", "ri", "ri", "rm", "rr", "rp", "rp"],
   ["lp", "lr", "lm", "li", "li", "ri", "ri", "rm", "rr", "rp"],
 ];
