@@ -22,6 +22,33 @@ describe("generateText", () => {
     expect(d.replace(/ /g, "")).toMatch(/^[asdfjkl;]+$/);
   });
 
+  it("requires the configured number of focused letters in generated words", () => {
+    const focus = "zxcvbnm";
+    const t = generateText({
+      kind: "words",
+      charset: "abcdefghijklmnopqrstuvwxyz",
+      focus,
+      focusMin: 2,
+      wordLen: [3, 6],
+      count: 40,
+      seed: 3,
+    });
+    expect(t.split(" ").every((word) => [...word].filter((c) => focus.includes(c)).length >= 2)).toBe(true);
+  });
+
+  it("uses only the configured punctuation marks", () => {
+    const t = generateText({
+      kind: "words",
+      charset: "abcdefghijklmnopqrstuvwxyz",
+      wordLen: [4, 8],
+      punctuation: 1,
+      punctuationChars: ",.",
+      count: 20,
+      seed: 3,
+    });
+    expect(t.replace(/[a-z ]/g, "")).toMatch(/^[,.]+$/);
+  });
+
   it("emphasises focus keys in drills", () => {
     const d = generateText({ kind: "drill", count: 30, charset: "asdfghjkl", focus: "gh", seed: 9 });
     for (const tok of d.split(" ")) expect(/[gh]/.test(tok)).toBe(true);

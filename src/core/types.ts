@@ -56,10 +56,13 @@ export interface TextRequest {
   charset?: string;
   /** keys to emphasise in drills */
   focus?: string;
+  /** minimum occurrences of focus keys required in a generated word */
+  focusMin?: number;
   extraWords?: string[];
   capitals?: number;
   digits?: number;
   punctuation?: number;
+  punctuationChars?: string;
   lang?: CodeLang;
   keys?: string;
   text?: string;

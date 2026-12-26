@@ -6,7 +6,7 @@ import { useStore } from "@/app/store";
 import { Button, Card, Segmented } from "@/app/ui";
 import { generateText } from "@/modules/content";
 import { TypingArena } from "../arena/TypingArena";
-import { buildPracticeRequest } from "./practiceRequest";
+import { buildPracticeRequest, practiceCharset } from "./practiceRequest";
 
 const TIME_PRESETS = [10, 25, 50, 100];
 const CONTENT: { value: ContentType; label: string; icon: IconName }[] = [
@@ -189,17 +189,18 @@ function CustomEditor({ initial, onSave, onCancel }: { initial: string; onSave: 
 }
 
 export function PracticePage() {
-  const { settings, updateSettings, recordSession } = useStore();
+  const { data, settings, updateSettings, recordSession } = useStore();
   const [seed, setSeed] = useState(newSeed);
   const [typing, setTyping] = useState(false);
   const [editing, setEditing] = useState(false);
   const [durationDialogOpen, setDurationDialogOpen] = useState(false);
 
   const { contentType, wordCount, punctuation, numbers, customText, timeLimitSeconds } = settings;
+  const charset = practiceCharset(data.levels);
   const text = useMemo(
-    () => generateText(buildPracticeRequest(settings, seed)),
+    () => generateText(buildPracticeRequest(settings, seed, charset)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [contentType, wordCount, punctuation, numbers, customText, seed],
+    [contentType, wordCount, punctuation, numbers, customText, seed, charset],
   );
   const needsCustom = contentType === "custom" && (!customText.trim() || editing);
   const isTimed = contentType === "time";

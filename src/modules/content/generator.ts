@@ -25,8 +25,13 @@ function wordPool(req: TextRequest): string[] {
   let pool = [...(req.extraWords ?? []), ...WORDS].filter(ok);
   pool = [...new Set(pool)];
   if (req.focus) {
-    const focused = pool.filter((w) => [...w].some((c) => req.focus!.includes(c)));
+    const minFocus = Math.max(1, req.focusMin ?? 1);
+    const focused = pool.filter((w) => [...w].filter((c) => req.focus!.includes(c)).length >= minFocus);
     if (focused.length >= 10) pool = focused;
+    else {
+      const fallback = pool.filter((w) => [...w].some((c) => req.focus!.includes(c)));
+      if (fallback.length >= 10) pool = fallback;
+    }
   }
   return pool;
 }
@@ -65,15 +70,19 @@ function decorate(rng: Rng, word: string, req: TextRequest): string {
   let w = word;
   if (req.capitals && rng() < req.capitals) w = w[0].toUpperCase() + w.slice(1);
   if (req.punctuation && rng() < req.punctuation) {
-    const heavy = req.punctuation >= 0.5;
-    const r = rng();
-    if (heavy && r < 0.2) w = pick(rng, ["#", "@", "&", "$", "%", "*", "+", "=", "~", "^"]) + w;
-    else if (heavy && r < 0.3) w = `${w}_${pick(rng, WORDS).slice(0, 4)}`;
-    else if (heavy && r < 0.4) w = `${w}-${pick(rng, WORDS).slice(0, 4)}`;
-    else if (r < 0.7) w += pick(rng, SIMPLE_PUNCT);
-    else {
-      const [a, b] = pick(rng, WRAPS);
-      w = a + w + b;
+    if (req.punctuationChars) {
+      w += pick(rng, [...req.punctuationChars]);
+    } else {
+      const heavy = req.punctuation >= 0.5;
+      const r = rng();
+      if (heavy && r < 0.2) w = pick(rng, ["#", "@", "&", "$", "%", "*", "+", "=", "~", "^"]) + w;
+      else if (heavy && r < 0.3) w = `${w}_${pick(rng, WORDS).slice(0, 4)}`;
+      else if (heavy && r < 0.4) w = `${w}-${pick(rng, WORDS).slice(0, 4)}`;
+      else if (r < 0.7) w += pick(rng, SIMPLE_PUNCT);
+      else {
+        const [a, b] = pick(rng, WRAPS);
+        w = a + w + b;
+      }
     }
   }
   return w;

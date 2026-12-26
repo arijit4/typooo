@@ -21,7 +21,7 @@ const level: LevelDef = {
       title: "Short words",
       description: "Three to five letter words using the top and home rows.",
       keys: "qwertyuiop",
-      text: { kind: "words", charset: CHARS, focus: "qwertyuiop", wordLen: [3, 5], count: 25 },
+      text: { kind: "words", charset: CHARS, focus: "qwertyuiop", focusMin: 2, wordLen: [3, 5], count: 25 },
       targets: { wpm: 15, accuracy: 93 },
     },
     {
@@ -29,7 +29,7 @@ const level: LevelDef = {
       title: "Longer words",
       description: "Longer words build rhythm between both rows.",
       keys: "qwertyuiop",
-      text: { kind: "words", charset: CHARS, wordLen: [4, 8], count: 30 },
+      text: { kind: "words", charset: CHARS, focus: "qwertyuiop", focusMin: 2, wordLen: [4, 8], count: 30 },
       targets: { wpm: 18, accuracy: 94 },
     },
   ],

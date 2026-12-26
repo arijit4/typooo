@@ -26,7 +26,7 @@ const plan: PlanDef = {
       tasks: [
         { id: "a", type: "lesson", lessonId: "home-3" },
         { id: "b", type: "revision", title: "Revise weak keys", count: 20, fallbackKeys: "gh;" },
-        { id: "c", type: "practice", title: "Short words", text: { kind: "words", charset: ALL, wordLen: [2, 4], count: 20 } },
+        { id: "c", type: "practice", title: "Short words", text: { kind: "words", charset: HOME, wordLen: [2, 4], count: 20 } },
       ],
     },
     {
@@ -59,7 +59,7 @@ const plan: PlanDef = {
       tasks: [
         { id: "a", type: "lesson", lessonId: "bottom-2" },
         { id: "b", type: "lesson", lessonId: "bottom-3" },
-        { id: "c", type: "practice", title: "Sentences", text: { kind: "sentences", count: 3 } },
+        { id: "c", type: "practice", title: "Bottom row words", text: { kind: "words", charset: ALL, focus: "zxcvbnm", focusMin: 2, wordLen: [3, 6], count: 20 } },
       ],
     },
     {

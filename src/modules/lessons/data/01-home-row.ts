@@ -3,7 +3,7 @@ import type { LevelDef } from "../types";
 const HOME_WORDS = [
   "as", "ad", "all", "ash", "ask", "add", "dad", "fad", "gas", "had", "has", "lad", "sad", "lass", "alas",
   "dash", "fall", "flag", "flask", "gash", "glad", "hall", "hash", "lash", "salad", "shall", "falls", "halls",
-  "alfalfa", "shalls", "adds", "asks", "dads", "flash", "slash", "gashs", "lads", "fads", "hag", "had",
+  "alfalfa", "adds", "asks", "dads", "flash", "slash", "lads", "fads", "hag", "hashes",
 ];
 
 const level: LevelDef = {
