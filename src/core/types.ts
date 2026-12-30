@@ -44,6 +44,7 @@ export type TextKind =
   | "numbers"
   | "code"
   | "weak"
+  | "phrases"
   | "custom";
 
 /** Everything needed to generate practice text deterministically. */
@@ -66,6 +67,10 @@ export interface TextRequest {
   lang?: CodeLang;
   keys?: string;
   text?: string;
+  /** candidate phrases for the "phrases" kind */
+  pool?: string[];
+  /** words must start with one of these lowercase letters (Shift-side drills) */
+  initials?: string;
 }
 
 export interface Targets {
@@ -103,7 +108,7 @@ export interface SessionResult {
 export type SourceRef =
   | { kind: "practice"; content: ContentType; lang?: CodeLang }
   | { kind: "lesson"; lessonId: string }
-  | { kind: "plan"; day: number; taskId: string; lessonId?: string };
+  | { kind: "plan"; day: number; taskId: string };
 
 export interface SessionRecord {
   id: string;

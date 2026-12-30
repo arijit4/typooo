@@ -72,12 +72,7 @@ export function applySession(
     next = { ...next, plan: r.plan };
     outcome.targets = targets;
     outcome.passed = r.passed;
-    if (source.lessonId) {
-      const lr = recordLessonAttempt(next.levels, source.lessonId, result, ctx.now);
-      next = { ...next, levels: lr.progress };
-      if (lr.firstPass) outcome.messages.push("Lesson also counts toward your levels.");
-    }
-    if (r.planCompleted) outcome.messages.push("Plan complete. You finished all 10 days.");
+    if (r.planCompleted) outcome.messages.push(`Course complete. You finished all ${ACTIVE_PLAN.days.length} days.`);
     else if (r.dayCompleted) outcome.messages.push(`Day ${source.day} complete.`);
   }
 

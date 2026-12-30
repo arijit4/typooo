@@ -5,10 +5,12 @@ import { Icon, type IconName } from "@/app/icons";
 import { useStore } from "@/app/store";
 import { Button, Card, Segmented } from "@/app/ui";
 import { generateText } from "@/modules/content";
+import { cn } from "@/utils/cn";
 import { TypingArena } from "../arena/TypingArena";
 import { buildPracticeRequest, practiceCharset } from "./practiceRequest";
 
 const TIME_PRESETS = [10, 25, 50, 100];
+const WORD_PRESETS = [10, 25, 50, 100];
 const CONTENT: { value: ContentType; label: string; icon: IconName }[] = [
   { value: "time", label: "Time", icon: "clock" },
   { value: "words", label: "Words", icon: "type" },
@@ -196,7 +198,7 @@ export function PracticePage() {
   const [durationDialogOpen, setDurationDialogOpen] = useState(false);
 
   const { contentType, wordCount, punctuation, numbers, customText, timeLimitSeconds } = settings;
-  const charset = practiceCharset(data.levels);
+  const charset = practiceCharset(data.plan);
   const text = useMemo(
     () => generateText(buildPracticeRequest(settings, seed, charset)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,90 +214,81 @@ export function PracticePage() {
   };
 
   return (
-    <div className={`practice-page flex h-full min-h-0 flex-col ${typing ? "typing-active" : ""}`}>
-      <div className="chrome mb-3 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-          <AnimatedGroup visible={modifiersEnabled} className="shrink-0 lg:col-start-1">
-            <div role="group" aria-label="Text modifiers" className="inline-flex gap-1 rounded-xl border border-border bg-surface-2 p-1">
-              <button
-                type="button"
-                aria-label="Punctuation"
-                aria-pressed={punctuation}
-                onClick={() => updateSettings({ punctuation: !punctuation })}
-                className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
-                  punctuation ? "bg-surface text-accent shadow-sm" : "text-muted hover:text-fg"
-                }`}
-              >
-                <span aria-hidden="true">@</span> punctuation
-              </button>
-              <button
-                type="button"
-                aria-label="Numbers"
-                aria-pressed={numbers}
-                onClick={() => updateSettings({ numbers: !numbers })}
-                className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
-                  numbers ? "bg-surface text-accent shadow-sm" : "text-muted hover:text-fg"
-                }`}
-              >
-                <span aria-hidden="true">#</span> numbers
-              </button>
-            </div>
-          </AnimatedGroup>
+    <div className={`practice-page flex h-full min-h-0 flex-col gap-3 ${typing ? "typing-active" : ""}`}>
+      <div className="chrome shrink-0 space-y-2">
+        <div className="panel mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 !rounded-2xl p-1.5">
+          <Segmented
+            label="Practice mode"
+            size="sm"
+            value={contentType}
+            options={CONTENT}
+            onChange={(v) => {
+              updateSettings({ contentType: v });
+              setEditing(false);
+              setSeed(newSeed());
+            }}
+          />
 
-          <div className="lg:col-start-3 lg:justify-self-end">
-            <Segmented
-              label="Practice mode"
-              size="sm"
-              value={contentType}
-              options={CONTENT}
-              onChange={(v) => {
-                updateSettings({ contentType: v });
-                setEditing(false);
-                setSeed(newSeed());
-              }}
-            />
-          </div>
-
-          <AnimatedGroup visible={isTimed} className="shrink-0 lg:col-start-2 lg:row-start-1 lg:justify-self-center">
-            <div role="group" aria-label="Time limit" className="inline-flex gap-1 rounded-xl border border-border bg-surface-2 p-1">
-              {TIME_PRESETS.map((seconds) => {
-                const selected = timeLimitSeconds === seconds;
-                return (
-                  <button
-                    key={seconds}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => updateSettings({ timeLimitSeconds: seconds })}
-                    className={`h-8 min-w-9 rounded-lg px-2.5 text-sm font-medium transition ${
-                      selected ? "bg-surface text-accent shadow-sm" : "text-muted hover:text-fg"
-                    }`}
-                  >
-                    {seconds}
-                  </button>
-                );
-              })}
+          <AnimatedGroup visible={isTimed} className="shrink-0">
+            <div role="group" aria-label="Time limit" className="inline-flex gap-1">
+              {TIME_PRESETS.map((seconds) => (
+                <button
+                  key={seconds}
+                  type="button"
+                  aria-pressed={timeLimitSeconds === seconds}
+                  onClick={() => updateSettings({ timeLimitSeconds: seconds })}
+                  className={cn("h-8 rounded-lg text-sm font-semibold transition", timeLimitSeconds === seconds ? "bg-accent/12 text-accent" : "text-muted hover:bg-surface-2 hover:text-fg", "min-w-9 px-2.5")}
+                >
+                  {seconds}
+                </button>
+              ))}
               <button
                 type="button"
                 aria-label="Custom time limit"
                 aria-pressed={customDurationSelected}
                 onClick={() => setDurationDialogOpen(true)}
-                className={`grid h-8 w-9 place-items-center rounded-lg transition ${
-                  customDurationSelected ? "bg-surface text-accent shadow-sm" : "text-muted hover:bg-surface hover:text-fg"
-                }`}
+                className={cn("h-8 rounded-lg text-sm font-semibold transition", customDurationSelected ? "bg-accent/12 text-accent" : "text-muted hover:bg-surface-2 hover:text-fg", "grid w-9 place-items-center")}
               >
                 <Icon name="wrench" size={16} />
               </button>
             </div>
           </AnimatedGroup>
+
+          <AnimatedGroup visible={contentType === "words"} className="shrink-0">
+            <div role="group" aria-label="Word count" className="inline-flex gap-1">
+              {WORD_PRESETS.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  aria-pressed={wordCount === count}
+                  onClick={() => updateSettings({ wordCount: count })}
+                  className={cn("h-8 rounded-lg text-sm font-semibold transition", wordCount === count ? "bg-accent/12 text-accent" : "text-muted hover:bg-surface-2 hover:text-fg", "min-w-9 px-2.5")}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
+          </AnimatedGroup>
+
+          <AnimatedGroup visible={modifiersEnabled} className="shrink-0">
+            <div role="group" aria-label="Text modifiers" className="inline-flex gap-1">
+              <button type="button" aria-label="Punctuation" aria-pressed={punctuation} onClick={() => updateSettings({ punctuation: !punctuation })} className={cn("h-8 rounded-lg text-sm font-semibold transition", punctuation ? "bg-accent/12 text-accent" : "text-muted hover:bg-surface-2 hover:text-fg", "px-3")}>
+                <span aria-hidden="true">@</span> punctuation
+              </button>
+              <button type="button" aria-label="Numbers" aria-pressed={numbers} onClick={() => updateSettings({ numbers: !numbers })} className={cn("h-8 rounded-lg text-sm font-semibold transition", numbers ? "bg-accent/12 text-accent" : "text-muted hover:bg-surface-2 hover:text-fg", "px-3")}>
+                <span aria-hidden="true">#</span> numbers
+              </button>
+            </div>
+          </AnimatedGroup>
         </div>
 
-        <div className="mt-2 flex items-center justify-end gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1">
           <Button
             size="sm"
             variant="ghost"
             icon="hand"
             aria-pressed={settings.showHands}
-            className={settings.showHands ? "!bg-accent/12 !text-accent" : ""}
+            className={settings.showHands ? "!text-accent" : ""}
             onClick={() => updateSettings({ showHands: !settings.showHands })}
           >
             Hands
@@ -305,7 +298,7 @@ export function PracticePage() {
             variant="ghost"
             icon="keyboard"
             aria-pressed={settings.showKeyboard}
-            className={settings.showKeyboard ? "!bg-accent/12 !text-accent" : ""}
+            className={settings.showKeyboard ? "!text-accent" : ""}
             onClick={() => updateSettings({ showKeyboard: !settings.showKeyboard })}
           >
             Keyboard
@@ -336,18 +329,12 @@ export function PracticePage() {
           key={`${seed}-${contentType}-${timeLimitSeconds}`}
           text={text}
           timeLimitSeconds={isTimed ? timeLimitSeconds : undefined}
-          onExtend={isTimed ? () => generateText(buildPracticeRequest(settings, newSeed())) : undefined}
+          onExtend={isTimed ? () => generateText(buildPracticeRequest(settings, newSeed(), charset)) : undefined}
           compact
           onComplete={onComplete}
           onNew={() => setSeed(newSeed())}
           onTypingChange={setTyping}
         />
-      )}
-      {!needsCustom && !typing && (
-        <p className="chrome mt-2 flex items-center gap-2 text-xs text-muted">
-          <Icon name="info" size={14} />
-          {isTimed ? "The timer starts when you begin typing." : "Start typing to begin; the session ends when the text is complete."}
-        </p>
       )}
       {durationDialogOpen && (
         <TimeLimitDialog

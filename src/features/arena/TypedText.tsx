@@ -10,12 +10,14 @@ interface Props {
   caretStyle: CaretStyle;
   smooth: boolean;
   lines: number;
-  /** index of a character to flash (blocked wrong key) */
-  flashAt?: number | null;
+  /** wrong key rejected by "block" mode: shown in place until the next keystroke */
+  blocked?: { at: number; char: string } | null;
 }
 
+const visibleKey = (c: string) => (c === " " ? "\u2423" : c === "\n" ? "\u21B5" : c === "\t" ? "\u21E5" : c);
+
 /** Presentational renderer for the engine state: per-character status plus a measured caret. */
-export function TypedText({ session, tick, caretStyle, smooth, lines, flashAt }: Props) {
+export function TypedText({ session, tick, caretStyle, smooth, lines, blocked }: Props) {
   const viewRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const caretRef = useRef<HTMLDivElement>(null);
@@ -70,7 +72,9 @@ export function TypedText({ session, tick, caretStyle, smooth, lines, flashAt }:
       <div ref={innerRef} className="tt" aria-hidden="true">
         {chars.map((c, i) => {
           const st = session.statusAt(i);
-          const cls = `tt-c ${st === "correct" ? "ok" : st === "incorrect" ? "bad" : ""} ${flashAt === i ? "flash" : ""}`;
+          const rejected = blocked?.at === i ? blocked.char : undefined;
+          const wrong = rejected ?? (st === "incorrect" ? session.typedAt(i) : undefined);
+          const cls = `tt-c ${wrong !== undefined ? "bad" : st === "correct" ? "ok" : ""} ${rejected !== undefined ? "flash" : ""}`;
           return (
             <span
               key={i}
@@ -78,6 +82,7 @@ export function TypedText({ session, tick, caretStyle, smooth, lines, flashAt }:
                 spans.current[i] = el;
               }}
               className={cls}
+              data-typed={wrong === undefined ? undefined : visibleKey(wrong)}
             >
               {c === "\n" ? (
                 <>

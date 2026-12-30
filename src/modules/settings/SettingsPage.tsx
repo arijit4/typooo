@@ -1,25 +1,72 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { useStore } from "@/app/store";
 import { Icon } from "@/app/icons";
-import { Button, Card, ConfirmDialog, PageHeader, Segmented, Select, Slider, Toggle } from "@/app/ui";
+import { Button, ConfirmDialog, Segmented, Slider, Toggle } from "@/app/ui";
 import { cn } from "@/utils/cn";
 import type { Settings } from "@/core/types";
 import { TypingSession } from "@/modules/engine";
 import { TypedText } from "@/features/arena/TypedText";
 import { sound } from "@/modules/sound";
-import { SYSTEM_THEME_ID, THEMES } from "@/modules/themes";
+import { fontStack, SYSTEM_THEME_ID, THEMES } from "@/modules/themes";
 import { CATEGORIES, type CategoryDef, type FieldDef } from "./schema";
 
-function Row({ label, description, htmlFor, children }: { label: string; description?: string; htmlFor?: string; children: ReactNode }) {
+function Label({ label, description }: { label: string; description?: string }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-border py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-      <div className="min-w-0 sm:max-w-sm">
-        <label htmlFor={htmlFor} className="block text-sm font-medium">
-          {label}
-        </label>
-        {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
-      </div>
-      <div className="shrink-0">{children}</div>
+    <div className="min-w-0 sm:max-w-sm">
+      <div className="font-semibold">{label}</div>
+      {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+    </div>
+  );
+}
+
+/** Fields whose options deserve a card each rather than a segmented control. */
+const CARD_FIELDS: (keyof Settings)[] = ["font", "errorBehavior", "soundPack"];
+
+/** Splits "Name (detail)" and "Name - detail" option labels. */
+function splitLabel(label: string): [string, string?] {
+  const m = /^(.*?)(?: \((.*)\)| - (.*))$/.exec(label);
+  return m && !(m[1] === "Inter") ? [m[1], m[2] ?? m[3]] : [label];
+}
+
+function ChoiceCards({
+  field,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  field: keyof Settings;
+  label: string;
+  value: string | number;
+  options: { value: string | number; label: string }[];
+  onChange: (v: string | number) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      {options.map((o) => {
+        const on = o.value === value;
+        const [name, detail] = splitLabel(o.label);
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(o.value)}
+            className={cn("keycap flex items-center gap-3 rounded-2xl border p-3 text-left", on ? "keycap-accent border-accent bg-accent/10" : "border-border bg-surface hover:bg-surface-2")}
+          >
+            {field === "font" && (
+              <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-2 text-xl" style={{ fontFamily: fontStack(String(o.value)) }}>
+                Aa
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{name}</span>
+              {detail && <span className="block text-xs text-muted">{detail}</span>}
+            </span>
+            {on && <Icon name="check" size={18} className="shrink-0 text-accent" />}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -30,7 +77,7 @@ function ThemeGrid({ value, onChange }: { value: string; onChange: (id: string) 
     ...THEMES.map((t) => ({ id: t.id, name: t.name, tokens: t.tokens })),
   ];
   return (
-    <div role="group" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div role="group" aria-label="Theme" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {items.map((t) => {
         const on = value === t.id;
         return (
@@ -39,10 +86,10 @@ function ThemeGrid({ value, onChange }: { value: string; onChange: (id: string) 
             type="button"
             aria-pressed={on}
             onClick={() => onChange(t.id)}
-            className={cn("rounded-xl border p-2 text-left transition", on ? "border-accent ring-2 ring-accent/40" : "border-border hover:border-muted")}
+            className={cn("keycap rounded-2xl border p-2 text-left", on ? "keycap-accent border-accent ring-2 ring-accent/40" : "border-border hover:border-muted")}
           >
             <span
-              className="relative block h-12 overflow-hidden rounded-lg border border-border"
+              className="relative block h-16 overflow-hidden rounded-xl border border-border"
               style={{ background: t.tokens ? t.tokens.bg : "linear-gradient(135deg, #f6f6f3 50%, #121418 50%)" }}
             >
               {t.tokens && (
@@ -71,15 +118,16 @@ function AppearancePreview() {
   let t = 0;
   for (const ch of "Typing feels bxtter w") session.input(ch, (t += 120));
   return (
-    <div className="mb-2 rounded-xl border border-border bg-bg px-5 py-4" aria-label="Preview of typing text">
+    <div className="panel px-5 py-5 sm:px-8" aria-label="Preview of typing text">
+      <div className="eyebrow mb-3">Live preview</div>
       <TypedText session={session} tick={0} caretStyle={settings.caretStyle} smooth={false} lines={2} />
     </div>
   );
 }
 
 function Field({ def, settings, set }: { def: FieldDef; settings: Settings; set: (p: Partial<Settings>) => void }) {
-  const id = `f-${def.key}`;
   const value = settings[def.key];
+  const stacked = def.type === "theme" || CARD_FIELDS.includes(def.key);
   const control = (() => {
     switch (def.type) {
       case "toggle":
@@ -97,39 +145,22 @@ function Field({ def, settings, set }: { def: FieldDef; settings: Settings; set:
           />
         );
       case "select":
-        return (
-          <Select
-            label={def.label}
-            value={String(value)}
-            options={def.options.map((o) => ({ value: String(o.value), label: o.label }))}
-            onChange={(v) => {
-              const orig = def.options.find((o) => String(o.value) === v)!.value;
-              set({ [def.key]: orig });
-            }}
-          />
-        );
       case "segmented":
-        return <Segmented label={def.label} value={value as string | number} options={def.options} onChange={(v) => set({ [def.key]: v })} />;
+        return CARD_FIELDS.includes(def.key) ? (
+          <ChoiceCards field={def.key} label={def.label} value={value as string | number} options={def.options} onChange={(v) => set({ [def.key]: v })} />
+        ) : (
+          <Segmented label={def.label} value={value as string | number} options={def.options} onChange={(v) => set({ [def.key]: v })} />
+        );
       case "theme":
-        return null;
+        return <ThemeGrid value={settings.theme} onChange={(theme) => set({ theme })} />;
     }
   })();
 
-  if (def.type === "theme") {
-    return (
-      <div className="border-b border-border py-4">
-        <div className="mb-3">
-          <div className="text-sm font-medium">{def.label}</div>
-          {def.description && <p className="mt-0.5 text-xs text-muted">{def.description}</p>}
-        </div>
-        <ThemeGrid value={settings.theme} onChange={(theme) => set({ theme })} />
-      </div>
-    );
-  }
   return (
-    <Row label={def.label} description={def.description} htmlFor={id}>
-      {control}
-    </Row>
+    <div className={cn("panel flex flex-col gap-4 p-5 sm:px-6", !stacked && "sm:flex-row sm:items-center sm:justify-between sm:gap-8")}>
+      <Label label={def.label} description={def.description} />
+      <div className={stacked ? undefined : "shrink-0"}>{control}</div>
+    </div>
   );
 }
 
@@ -164,22 +195,27 @@ function DataActions() {
   };
 
   return (
-    <div className="py-4">
-      <div className="mb-3 text-sm font-medium">Your data</div>
-      <div className="flex flex-wrap gap-2">
-        <Button icon="download" onClick={doExport}>
-          Export data
-        </Button>
-        <Button icon="upload" onClick={() => fileRef.current?.click()}>
-          Import data
-        </Button>
-        <Button variant="danger" icon="trash" onClick={() => setConfirmReset(true)}>
+    <div className="space-y-3">
+      <div className="panel p-5 sm:px-6">
+        <Label label="Backup" description="Save your progress to a file, or restore it on another device." />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button icon="download" onClick={doExport}>
+            Export data
+          </Button>
+          <Button icon="upload" onClick={() => fileRef.current?.click()}>
+            Import data
+          </Button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Choose backup file" onChange={(e) => onFile(e.target.files?.[0])} />
+        </div>
+      </div>
+      <div className="panel flex flex-col gap-4 !border-error/40 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <Label label="Danger zone" description="Deletes progress, streaks, statistics and settings from this browser." />
+        <Button variant="danger" icon="trash" className="shrink-0" onClick={() => setConfirmReset(true)}>
           Reset all data
         </Button>
-        <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Choose backup file" onChange={(e) => onFile(e.target.files?.[0])} />
       </div>
       {msg && (
-        <p role="status" className={`mt-3 text-sm ${msg.tone === "ok" ? "text-ok" : "text-error"}`}>
+        <p role="status" className={`text-sm ${msg.tone === "ok" ? "text-ok" : "text-error"}`}>
           {msg.text}
         </p>
       )}
@@ -218,22 +254,18 @@ function DataActions() {
 function Panel({ cat }: { cat: CategoryDef }) {
   const { settings, updateSettings } = useStore();
   return (
-    <Card>
-      <h2 className="text-lg font-semibold">{cat.label}</h2>
-      <p className="mb-2 text-sm text-muted">{cat.summary}</p>
+    <div className="space-y-3">
       {cat.id === "appearance" && <AppearancePreview />}
       {cat.fields.map((f) => (
         <Field key={String(f.key)} def={f} settings={settings} set={updateSettings} />
       ))}
       {cat.id === "sound" && (
-        <div className="pt-4">
-          <Button icon="volume" onClick={() => sound.preview()} disabled={!settings.soundEnabled}>
-            Preview sound
-          </Button>
-        </div>
+        <Button variant="primary" icon="volume" onClick={() => sound.preview()} disabled={!settings.soundEnabled}>
+          Preview sound
+        </Button>
       )}
       {cat.id === "data" && <DataActions />}
-    </Card>
+    </div>
   );
 }
 
@@ -243,51 +275,50 @@ export function SettingsPage() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKey = (e: React.KeyboardEvent, i: number) => {
-    const horizontal = e.key === "ArrowRight" || e.key === "ArrowLeft";
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && !horizontal) return;
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
-    const n = (i + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1) + CATEGORIES.length) % CATEGORIES.length;
+    const n = (i + (e.key === "ArrowRight" ? 1 : -1) + CATEGORIES.length) % CATEGORIES.length;
     setActive(CATEGORIES[n].id);
     tabs.current[n]?.focus();
   };
 
   return (
-    <div>
-      <PageHeader title="Settings" subtitle="Everything is saved automatically." />
-      <div className="grid gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
-        <div role="tablist" aria-label="Settings categories" aria-orientation="vertical" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-          {CATEGORIES.map((c, i) => {
-            const on = c.id === active;
-            return (
-              <button
-                key={c.id}
-                ref={(el) => {
-                  tabs.current[i] = el;
-                }}
-                role="tab"
-                id={`tab-${c.id}`}
-                aria-selected={on}
-                aria-controls={`panel-${c.id}`}
-                tabIndex={on ? 0 : -1}
-                onClick={() => setActive(c.id)}
-                onKeyDown={(e) => onKey(e, i)}
-                className={cn(
-                  "flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition",
-                  on ? "bg-accent/12 text-accent" : "text-muted hover:bg-surface-2 hover:text-fg",
-                )}
-              >
-                <Icon name={c.icon} size={20} />
-                <span>
-                  <span className="block text-sm font-medium">{c.label}</span>
-                  <span className="hidden text-xs opacity-80 md:block">{c.summary}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div role="tabpanel" id={`panel-${cat.id}`} aria-labelledby={`tab-${cat.id}`} key={cat.id} className="rise min-w-0">
-          <Panel cat={cat} />
-        </div>
+    <div className="mx-auto max-w-4xl">
+      <h1 className="display text-3xl font-bold">Settings</h1>
+      <p className="mt-1 text-sm text-muted">Everything is saved automatically.</p>
+
+      <div role="tablist" aria-label="Settings categories" className="panel my-5 flex flex-wrap gap-1 !rounded-2xl p-1.5">
+        {CATEGORIES.map((c, i) => {
+          const on = c.id === active;
+          return (
+            <button
+              key={c.id}
+              ref={(el) => {
+                tabs.current[i] = el;
+              }}
+              role="tab"
+              id={`tab-${c.id}`}
+              aria-label={c.label}
+              aria-selected={on}
+              aria-controls={`panel-${c.id}`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => setActive(c.id)}
+              onKeyDown={(e) => onKey(e, i)}
+              className={cn(
+                "flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold whitespace-nowrap transition",
+                on ? "bg-accent text-accent-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
+              )}
+            >
+              <Icon name={c.icon} size={18} />
+              <span className="hidden md:inline">{c.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="tabpanel" id={`panel-${cat.id}`} aria-labelledby={`tab-${cat.id}`} key={cat.id} className="rise">
+        <p className="eyebrow mb-3">{cat.summary}</p>
+        <Panel cat={cat} />
       </div>
     </div>
   );

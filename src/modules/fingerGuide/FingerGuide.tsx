@@ -29,7 +29,7 @@ export function FingerGuide({ nextChar, layoutId, showHands, showKeyboard, compa
   return (
     <section
       aria-label="Finger guide"
-      className={compact ? "flex min-h-0 flex-1 flex-col rounded-2xl border border-border bg-surface p-3 sm:p-4" : "rounded-2xl border border-border bg-surface p-4 sm:p-5"}
+      className={compact ? "panel flex shrink-0 flex-col p-3 sm:p-4" : "panel p-4 sm:p-5"}
     >
       <p className={compact ? "mb-2 shrink-0 text-center text-sm text-muted" : "mb-3 text-center text-sm text-muted"} aria-live="polite">
         {nextChar && loc ? (

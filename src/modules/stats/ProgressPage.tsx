@@ -1,17 +1,27 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/app/icons";
 import { useStore } from "@/app/store";
-import { Card, PageHeader, ProgressBar, Segmented, Stat } from "@/app/ui";
+import { Card, ProgressBar, Segmented, Stat } from "@/app/ui";
 import { getLayout } from "@/modules/fingerGuide/fingers";
 import { Keyboard } from "@/modules/fingerGuide/Keyboard";
 import { StreakCalendar } from "@/modules/streak/Calendar";
 import { keyHeat, overview, weakKeys, type HeatMetric } from "./aggregate";
 import { TrendChart } from "./TrendChart";
+import { WeekChart } from "./WeekChart";
 
 function fmtDuration(sec: number) {
   if (sec < 60) return `${sec}s`;
   const m = Math.round(sec / 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+function Heading({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <div className="mb-4">
+      <h2 className="display text-lg font-bold">{title}</h2>
+      {hint && <p className="text-sm text-muted">{hint}</p>}
+    </div>
+  );
 }
 
 export function ProgressPage() {
@@ -25,133 +35,141 @@ export function ProgressPage() {
   const recent = data.history.slice(-8).reverse();
   const hasHeat = Object.keys(heat).length > 0;
 
-  return (
-    <div className="space-y-6">
-      <PageHeader title="Progress" subtitle="Trends, streaks and the keys that need attention." />
+  const tiles = [
+    { label: "Best WPM", value: Math.round(ov.bestWpm), tone: "accent" as const },
+    { label: "Recent WPM", value: Math.round(ov.recentAvgWpm) },
+    { label: "Avg accuracy", value: ov.sessions ? ov.avgAccuracy.toFixed(1) : 0, unit: "%" },
+    { label: "Sessions", value: ov.sessions },
+    { label: "Time typed", value: fmtDuration(ov.totalSeconds) },
+    { label: "Characters", value: ov.totalChars.toLocaleString() },
+  ];
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/12 text-accent">
-              <Icon name="flame" size={24} />
-            </span>
-            <Stat label="Current streak" value={streak.current} unit={streak.current === 1 ? "day" : "days"} />
+  return (
+    <div className="space-y-5">
+      <h1 className="display text-3xl font-bold">Progress</h1>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section className="panel flex flex-col justify-between gap-6 p-6 sm:p-7" aria-label="Streak and daily goal">
+          <div>
+            <div className="eyebrow">Current streak</div>
+            <div className="mt-2 flex items-center gap-4">
+              <Icon name="flame" size={48} className={streak.current > 0 ? "text-accent" : "text-muted"} />
+              <span className="display text-6xl font-bold tabular-nums">{streak.current}</span>
+              <span className="text-muted">{streak.current === 1 ? "day" : "days"}</span>
+            </div>
+            <p className="mt-3 flex items-center gap-2 text-sm text-muted">
+              <Icon name="trophy" size={16} /> Best: {streak.best} {streak.best === 1 ? "day" : "days"}
+            </p>
           </div>
-          {streak.atRisk && <p className="mt-3 text-xs text-muted">Reach today's goal to keep your streak alive.</p>}
-        </Card>
-        <Card>
-          <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/12 text-accent">
-              <Icon name="trophy" size={24} />
-            </span>
-            <Stat label="Best streak" value={streak.best} unit={streak.best === 1 ? "day" : "days"} />
+          <div>
+            <div className="mb-2 flex justify-between text-sm">
+              <span className="font-semibold">Today</span>
+              <span className={streak.todayMet ? "font-semibold text-ok" : "text-muted"}>
+                {Math.floor(streak.todaySeconds / 60)} / {settings.dailyGoalMinutes} min{streak.todayMet ? " · goal met" : ""}
+              </span>
+            </div>
+            <ProgressBar className="!h-3" value={(streak.todaySeconds / goalSec) * 100} label="Daily goal progress" />
+            {streak.atRisk && <p className="mt-2 text-xs text-muted">Reach today's goal to keep your streak alive.</p>}
           </div>
-        </Card>
+        </section>
         <Card>
-          <div className="flex items-end justify-between">
-            <Stat label="Today" value={Math.floor(streak.todaySeconds / 60)} unit={`/ ${settings.dailyGoalMinutes} min`} tone={streak.todayMet ? "ok" : undefined} />
-            {streak.todayMet && <Icon name="check" className="mb-2 text-ok" />}
-          </div>
-          <ProgressBar className="mt-3" value={(streak.todaySeconds / goalSec) * 100} label="Daily goal progress" />
+          <Heading title="Last 7 days" hint="Minutes typed each day" />
+          <WeekChart activity={data.activity} today={today} goalMinutes={settings.dailyGoalMinutes} />
         </Card>
       </div>
 
-      <Card>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat label="Sessions" value={ov.sessions} />
-          <Stat label="Best WPM" value={Math.round(ov.bestWpm)} tone="accent" />
-          <Stat label="Recent WPM" value={Math.round(ov.recentAvgWpm)} />
-          <Stat label="Avg accuracy" value={ov.sessions ? ov.avgAccuracy.toFixed(1) : 0} unit="%" />
-          <Stat label="Time typed" value={fmtDuration(ov.totalSeconds)} />
-          <Stat label="Characters" value={ov.totalChars.toLocaleString()} />
-        </div>
-      </Card>
-
-      <Card>
-        <h2 className="mb-3 font-semibold">WPM and accuracy trend</h2>
-        <TrendChart history={data.history} />
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <Card>
-          <h2 className="mb-3 font-semibold">Streak calendar</h2>
-          <StreakCalendar activity={data.activity} today={today} />
+      {data.history.length === 0 ? (
+        <Card className="py-12 text-center">
+          <Icon name="chart" size={40} className="mx-auto text-accent" />
+          <h2 className="display mt-4 text-xl font-bold">No sessions yet</h2>
+          <p className="mt-1 text-sm text-muted">Finish one and your speed, accuracy and trouble keys will show up here.</p>
+          <a href="#/practice" className="keycap keycap-accent mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-fg">
+            <Icon name="play" size={17} /> Start practising
+          </a>
         </Card>
-        <Card>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Weak-key heatmap</h2>
-            <Segmented
-              size="sm"
-              label="Heatmap metric"
-              value={metric}
-              onChange={setMetric}
-              options={[
-                { value: "errors", label: "Errors" },
-                { value: "speed", label: "Slowness" },
-              ]}
-            />
-          </div>
-          {hasHeat ? (
-            <>
-              <Keyboard layout={layout} heat={heat} />
-              <div className="mt-3 flex items-center gap-2 text-xs text-muted">
-                <span>Fine</span>
-                <span className="h-2 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, var(--surface-2), var(--error))" }} aria-hidden="true" />
-                <span>{metric === "errors" ? "Many errors" : "Slowest"}</span>
-              </div>
-            </>
-          ) : (
-            <p className="py-10 text-center text-sm text-muted">Type a few sessions and your trouble keys will light up here.</p>
-          )}
-          {weak.length > 0 && (
-            <div className="mt-4 border-t border-border pt-4">
-              <div className="text-xs font-medium tracking-wide text-muted uppercase">Needs work</div>
-              <ul className="mt-2 flex flex-wrap gap-2">
+      ) : (
+        <>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {tiles.map((t) => (
+              <li key={t.label} className="panel p-4 sm:p-5">
+                <Stat label={t.label} value={t.value} unit={t.unit} tone={t.tone} />
+              </li>
+            ))}
+          </ul>
+
+          <Card>
+            <Heading title="Speed and accuracy" hint="Your most recent sessions" />
+            <TrendChart history={data.history} />
+          </Card>
+
+          <Card>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <Heading title="Trouble keys" hint="Where you miss or slow down" />
+              <Segmented
+                size="sm"
+                label="Heatmap metric"
+                value={metric}
+                onChange={setMetric}
+                options={[
+                  { value: "errors", label: "Errors" },
+                  { value: "speed", label: "Slowness" },
+                ]}
+              />
+            </div>
+            {weak.length > 0 && (
+              <ul className="mb-5 flex flex-wrap gap-2">
                 {weak.map((w) => (
-                  <li key={w.key} className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-sm">
-                    <kbd className="font-mono font-semibold">{w.key}</kbd>
-                    <span className="text-xs text-muted">
+                  <li key={w.key} className="inline-flex items-center gap-2 text-sm">
+                    <kbd className="kbd">{w.key}</kbd>
+                    <span className="mr-2 text-xs text-muted">
                       {Math.round(w.missRate * 100)}% miss{w.avgMs ? `, ${Math.round(w.avgMs)} ms` : ""}
                     </span>
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-        </Card>
-      </div>
+            )}
+            {hasHeat ? (
+              <div className="mx-auto max-w-3xl">
+                <Keyboard layout={layout} heat={heat} />
+                <div className="mt-3 flex items-center gap-2 text-xs text-muted">
+                  <span>Fine</span>
+                  <span className="h-2 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, var(--surface-2), var(--error))" }} aria-hidden="true" />
+                  <span>{metric === "errors" ? "Many errors" : "Slowest"}</span>
+                </div>
+              </div>
+            ) : (
+              <p className="py-8 text-center text-sm text-muted">Type a few more sessions and your trouble keys will light up here.</p>
+            )}
+          </Card>
 
-      <Card>
-        <h2 className="mb-3 font-semibold">Recent sessions</h2>
-        {recent.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">No sessions yet. Head to Practice to start.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs tracking-wide text-muted uppercase">
-                  <th className="pb-2 font-medium">When</th>
-                  <th className="pb-2 font-medium">Mode</th>
-                  <th className="pb-2 text-right font-medium">WPM</th>
-                  <th className="pb-2 text-right font-medium">Accuracy</th>
-                  <th className="pb-2 text-right font-medium">Errors</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <Card>
+              <Heading title="Streak calendar" />
+              <StreakCalendar activity={data.activity} today={today} />
+            </Card>
+            <Card>
+              <Heading title="Recent sessions" />
+              <ul className="divide-y divide-border">
                 {recent.map((r) => (
-                  <tr key={r.id} className="border-t border-border">
-                    <td className="py-2 text-muted">{new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
-                    <td className="py-2 capitalize">{r.label}</td>
-                    <td className="py-2 text-right font-medium tabular-nums">{r.wpm}</td>
-                    <td className="py-2 text-right tabular-nums">{r.accuracy}%</td>
-                    <td className="py-2 text-right tabular-nums">{r.errors}</td>
-                  </tr>
+                  <li key={r.id} className="flex items-center gap-3 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold capitalize">{r.label}</span>
+                      <span className="block text-xs text-muted">
+                        {new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        {` · ${r.errors} error${r.errors === 1 ? "" : "s"}`}
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="display block text-lg font-bold tabular-nums">{r.wpm} WPM</span>
+                      <span className="block text-xs text-muted tabular-nums">{r.accuracy}%</span>
+                    </span>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+            </Card>
           </div>
-        )}
-      </Card>
+        </>
+      )}
     </div>
   );
 }

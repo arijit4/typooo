@@ -55,12 +55,12 @@ export function Summary({ result, outcome, actions }: { result: SessionResult; o
     .slice(0, 6);
   const passed = outcome?.passed;
   return (
-    <div className="rise rounded-2xl border border-border bg-surface p-5 sm:p-7" aria-labelledby="summary-title">
+    <div className="rise panel p-5 sm:p-8" aria-labelledby="summary-title">
       <div role="status" className="sr-only">
         Session finished. {result.wpm} words per minute, {result.accuracy} percent accuracy, {result.errors} errors.
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="summary-title" className="text-lg font-semibold">
+        <h2 id="summary-title" className="display text-xl font-bold">
           Session summary
         </h2>
         {passed !== null && passed !== undefined && (
@@ -83,7 +83,7 @@ export function Summary({ result, outcome, actions }: { result: SessionResult; o
         <Stat label="Time" value={fmtTime(result.durationMs)} />
       </div>
 
-      {outcome?.targets && (
+      {outcome?.targets && outcome.targets.accuracy > 50 && (
         <p className="mt-4 text-sm text-muted">
           Target: {outcome.targets.wpm} WPM at {outcome.targets.accuracy}% accuracy or better.
           {passed === false && result.accuracy < outcome.targets.accuracy && " Slow down a little and aim for clean keystrokes."}

@@ -1,12 +1,10 @@
-import type { LevelsProgress, Settings, TextRequest } from "@/core/types";
-import { flattenLessons, LEVELS } from "@/modules/lessons/registry";
+import type { PlanProgress, Settings, TextRequest } from "@/core/types";
+import { ACTIVE_PLAN, isDayComplete } from "@/modules/plan/logic";
 
-export function practiceCharset(progress: LevelsProgress): string {
-  const keys = [
-    LEVELS[0]?.lessons[0]?.keys ?? "",
-    ...flattenLessons().filter(({ lesson }) => progress.lessons[lesson.id]?.passed).map(({ lesson }) => lesson.keys ?? ""),
-  ].join("");
-  return [...new Set([...keys].filter((key) => /[a-z]/.test(key)))].join("");
+/** Practice words use the home row plus every letter from completed course days. */
+export function practiceCharset(progress: PlanProgress): string {
+  const done = ACTIVE_PLAN.days.filter((day) => isDayComplete(progress, day)).map((day) => day.newKeys);
+  return [...new Set(["asdfjkl", ...done].join("").replace(/[^a-z]/g, ""))].join("");
 }
 
 /** Maps practice settings to a text request (pure, so it is easy to test and extend). */

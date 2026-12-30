@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { newSeed } from "@/core/rng";
-import { Icon } from "@/app/icons";
+import { Icon, type IconName } from "@/app/icons";
 import { useStore } from "@/app/store";
-import { Button, Card, Chip, PageHeader, ProgressBar } from "@/app/ui";
+import { Button, Card, Chip } from "@/app/ui";
 import { generateText } from "@/modules/content";
 import {
   ACTIVE_PLAN,
@@ -10,179 +10,195 @@ import {
   isDayComplete,
   isDayUnlocked,
   isTaskDone,
+  isTaskUnlocked,
   planStats,
   resolveTask,
   type PlanDay,
+  type PlanTask,
 } from "@/modules/plan";
-import { weakKeys } from "@/modules/stats/aggregate";
+import { cn } from "@/utils/cn";
 import { TypingArena } from "../arena/TypingArena";
 
-const TASK_LABEL = { lesson: "Lesson", revision: "Weak-key revision", practice: "Practice", test: "Final test" } as const;
+const TASK_META: Record<PlanTask["type"], { label: string; icon: IconName }> = {
+  warmup: { label: "Warm-up", icon: "bolt" },
+  practice: { label: "Practice", icon: "type" },
+  test: { label: "Test", icon: "flag" },
+};
+
+const PHASES = [...new Set(ACTIVE_PLAN.days.map((d) => d.phase))];
+
+function keyCaps(keys: string): string[] {
+  if (/^[A-Z]+$/.test(keys)) return ["Shift"];
+  return [...keys].map((k) => k.toUpperCase());
+}
+
+function NewKeys({ keys }: { keys: string }) {
+  if (!keys) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" aria-label="New keys">
+      {keyCaps(keys).map((k) => (
+        <kbd key={k} className="kbd text-sm">
+          {k}
+        </kbd>
+      ))}
+    </div>
+  );
+}
+
+function Ring({ value, label }: { value: number; label: string }) {
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return (
+    <div role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} className="relative h-32 w-32 shrink-0">
+      <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="64" cy="64" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="12" />
+        {value > 0 && <circle cx="64" cy="64" r={r} fill="none" stroke="var(--accent)" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(value / 100) * c} ${c}`} />}
+      </svg>
+      <div className="absolute inset-0 grid place-content-center text-center">
+        <span className="display text-2xl font-bold tabular-nums">{Math.round(value)}%</span>
+        <span className="text-xs text-muted">{label}</span>
+      </div>
+    </div>
+  );
+}
 
 export function PlanPage({ navigate }: { navigate: (to: string) => void }) {
   const { data } = useStore();
   const plan = data.plan;
   const stats = planStats(plan, ACTIVE_PLAN);
   const current = currentDay(plan, ACTIVE_PLAN);
-  const weak = weakKeys(data.keyStats, 5).map((k) => k.key);
-  const [open, setOpen] = useState<number>(current?.day ?? 10);
+  const [selected, setSelected] = useState<number>(current?.day ?? ACTIVE_PLAN.days.length);
+  const day = ACTIVE_PLAN.days.find((d) => d.day === selected) ?? ACTIVE_PLAN.days[0];
+  const nextTask = current?.tasks.find((t) => !isTaskDone(plan, current.day, t.id));
 
   return (
-    <div>
-      <PageHeader
-        title={ACTIVE_PLAN.title}
-        subtitle="One guided lesson set per day, with revision of your weak keys and a final test on day 10."
-        actions={
-          <div className="w-60">
-            <div className="mb-1 flex justify-between text-xs text-muted">
-              <span>
-                {stats.daysDone}/{stats.daysTotal} days
-              </span>
-              <span>
-                {stats.tasksDone}/{stats.tasksTotal} tasks
-              </span>
+    <div className="space-y-6">
+      <section className="panel relative overflow-hidden p-6 sm:p-9">
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <div className="min-w-0 max-w-xl">
+            <div className="eyebrow">{ACTIVE_PLAN.title}</div>
+            {current && nextTask ? (
+              <>
+                <h1 className="display mt-2 text-3xl font-bold sm:text-4xl">
+                  Day {current.day}: {current.title}
+                </h1>
+                <p className="mt-2 text-muted">{current.focus}</p>
+                <div className="mt-4">
+                  <NewKeys keys={current.newKeys} />
+                </div>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <Button variant="primary" icon="play" className="!h-12 !px-6 !text-base" onClick={() => navigate(`plan/${current.day}/${nextTask.id}`)}>
+                    {stats.tasksDone ? "Continue" : "Start the course"}
+                  </Button>
+                  <span className="text-sm text-muted">Up next: {nextTask.title}</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <h1 className="display mt-2 flex items-center gap-3 text-3xl font-bold sm:text-4xl">
+                  <Icon name="trophy" size={34} className="text-ok" /> Course complete
+                </h1>
+                <p className="mt-2 text-muted">You passed the final test. Keep your streak going in practice mode.</p>
+              </>
+            )}
+          </div>
+          <Ring value={(stats.tasksDone / stats.tasksTotal) * 100} label={`${stats.daysDone}/${stats.daysTotal} days`} />
+        </div>
+      </section>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <nav aria-label="Course days" className="space-y-5">
+          {PHASES.map((phase) => (
+            <div key={phase}>
+              <h2 className="eyebrow mb-2 !text-muted">{phase}</h2>
+              <ol className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4 xl:grid-cols-6">
+                {ACTIVE_PLAN.days
+                  .filter((d) => d.phase === phase)
+                  .map((d) => (
+                    <li key={d.day}>
+                      <DayTile day={d} selected={d.day === selected} current={d.day === current?.day} onSelect={() => setSelected(d.day)} />
+                    </li>
+                  ))}
+              </ol>
             </div>
-            <ProgressBar value={(stats.tasksDone / stats.tasksTotal) * 100} label="Plan progress" />
-          </div>
-        }
-      />
-
-      {!current && (
-        <Card className="mb-6 flex items-center gap-4 border-ok/40 bg-ok/5">
-          <Icon name="trophy" size={32} className="text-ok" />
-          <div>
-            <div className="font-semibold">Plan complete</div>
-            <p className="text-sm text-muted">You passed the final test. Keep your streak going in practice mode.</p>
-          </div>
-        </Card>
-      )}
-
-      {weak.length > 0 && (
-        <p className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">
-          <Icon name="target" size={16} /> Current weak keys:
-          {weak.map((k) => (
-            <kbd key={k} className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-fg">
-              {k}
-            </kbd>
           ))}
-        </p>
-      )}
-
-      <ol className="space-y-3">
-        {ACTIVE_PLAN.days.map((day) => (
-          <DayCard
-            key={day.day}
-            day={day}
-            expanded={open === day.day}
-            onToggle={() => setOpen(open === day.day ? -1 : day.day)}
-            navigate={navigate}
-            isCurrent={current?.day === day.day}
-          />
-        ))}
-      </ol>
+        </nav>
+        <DayDetail key={day.day} day={day} navigate={navigate} />
+      </div>
     </div>
   );
 }
 
-function DayCard({
-  day,
-  expanded,
-  onToggle,
-  navigate,
-  isCurrent,
-}: {
-  day: PlanDay;
-  expanded: boolean;
-  onToggle: () => void;
-  navigate: (to: string) => void;
-  isCurrent: boolean;
-}) {
+function DayTile({ day, selected, current, onSelect }: { day: PlanDay; selected: boolean; current: boolean; onSelect: () => void }) {
+  const { data } = useStore();
+  const complete = isDayComplete(data.plan, day);
+  const unlocked = isDayUnlocked(data.plan, ACTIVE_PLAN, day.day);
+  const done = day.tasks.filter((t) => isTaskDone(data.plan, day.day, t.id)).length;
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={`Day ${day.day}: ${day.title}${complete ? ", complete" : unlocked ? "" : ", locked"}`}
+      title={day.title}
+      onClick={onSelect}
+      className={cn(
+        "keycap flex h-16 w-full flex-col items-center justify-center gap-0.5 rounded-2xl border",
+        complete ? "border-ok/50 bg-ok/10 text-ok" : current ? "keycap-accent border-accent bg-accent text-accent-fg" : "border-border bg-surface",
+        !unlocked && "text-muted opacity-60",
+        selected && "ring-2 ring-fg ring-offset-2 ring-offset-bg",
+      )}
+    >
+      <span className="display text-xl font-bold">{day.day}</span>
+      {complete ? <Icon name="check" size={15} /> : !unlocked ? <Icon name="lock" size={13} /> : <span className="text-[0.7rem] tabular-nums">{done}/{day.tasks.length}</span>}
+    </button>
+  );
+}
+
+function DayDetail({ day, navigate }: { day: PlanDay; navigate: (to: string) => void }) {
   const { data } = useStore();
   const plan = data.plan;
   const unlocked = isDayUnlocked(plan, ACTIVE_PLAN, day.day);
-  const complete = isDayComplete(plan, day);
-  const doneCount = day.tasks.filter((t) => isTaskDone(plan, day.day, t.id)).length;
-  const weak = weakKeys(data.keyStats, 5).map((k) => k.key);
-  const panelId = `day-${day.day}-panel`;
   return (
-    <li>
-      <Card className={`p-0 ${isCurrent ? "border-accent/60" : ""} ${!unlocked ? "opacity-75" : ""}`}>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={expanded}
-          aria-controls={panelId}
-          className="flex w-full items-center gap-4 rounded-2xl px-5 py-4 text-left"
-        >
-          <span
-            className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border font-semibold ${
-              complete ? "border-ok/50 bg-ok/10 text-ok" : unlocked ? "border-accent/50 bg-accent/10 text-accent" : "border-border text-muted"
-            }`}
-          >
-            {complete ? <Icon name="check" size={18} /> : unlocked ? day.day : <Icon name="lock" size={16} />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold">
-                Day {day.day}: {day.title}
+    <Card className="rise lg:sticky lg:top-4">
+      <div className="eyebrow">Day {day.day}</div>
+      <h2 className="display mt-1 text-2xl font-bold">{day.title}</h2>
+      <p className="mt-1 text-sm text-muted">{day.focus}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <NewKeys keys={day.newKeys} />
+        <Chip tone="accent">
+          <Icon name="target" size={13} /> {day.goal.wpm} WPM, {day.goal.accuracy}%
+        </Chip>
+      </div>
+      {!unlocked && <p className="mt-4 text-sm text-muted">Complete day {day.day - 1} to unlock this day.</p>}
+      <ol className="mt-5 space-y-2">
+        {day.tasks.map((task, i) => {
+          const r = resolveTask(ACTIVE_PLAN, day, task, data.keyStats);
+          const done = isTaskDone(plan, day.day, task.id);
+          const open = isTaskUnlocked(plan, ACTIVE_PLAN, day, task.id);
+          const best = plan.days[day.day]?.tasks[task.id];
+          const meta = TASK_META[task.type];
+          return (
+            <li key={task.id} className={cn("flex items-center gap-3 rounded-2xl border border-border bg-bg px-3 py-2.5", !open && "opacity-55")}>
+              <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl border", done ? "border-ok/50 bg-ok/10 text-ok" : "border-border bg-surface text-muted")}>
+                <Icon name={done ? "check" : open ? meta.icon : "lock"} size={16} />
               </span>
-              {day.day === 10 && (
-                <Chip tone="accent">
-                  <Icon name="flag" size={13} /> Final test
-                </Chip>
-              )}
-              {isCurrent && <Chip tone="accent">Today</Chip>}
-            </span>
-            <span className="block truncate text-sm text-muted">{day.focus}</span>
-          </span>
-          <span className="hidden text-right text-xs text-muted sm:block">
-            <span className="block">
-              Goal {day.goal.wpm} WPM, {day.goal.accuracy}%
-            </span>
-            <span className="block">
-              {doneCount}/{day.tasks.length} tasks
-            </span>
-          </span>
-          <Icon name="chevronRight" size={18} className={`text-muted transition-transform ${expanded ? "rotate-90" : ""}`} />
-        </button>
-        {expanded && (
-          <div id={panelId} className="border-t border-border px-5 py-4">
-            {!unlocked && <p className="mb-3 text-sm text-muted">Complete day {day.day - 1} to unlock this day.</p>}
-            <ul className="space-y-2">
-              {day.tasks.map((task) => {
-                const r = resolveTask(day, task, weak);
-                const done = isTaskDone(plan, day.day, task.id);
-                const best = plan.days[day.day]?.tasks[task.id];
-                if (!r) return null;
-                return (
-                  <li key={task.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-bg px-3 py-2.5">
-                    <span className={`grid h-7 w-7 place-items-center rounded-full border ${done ? "border-ok/50 bg-ok/10 text-ok" : "border-border text-muted"}`}>
-                      {done ? <Icon name="check" size={15} /> : <Icon name={task.type === "test" ? "flag" : task.type === "revision" ? "target" : "type"} size={15} />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">{r.title}</span>
-                      <span className="block text-xs text-muted">
-                        {TASK_LABEL[task.type]} · {r.subtitle} · goal {r.targets.wpm} WPM, {r.targets.accuracy}%
-                        {best && ` · best ${best.wpm} WPM, ${best.accuracy}%`}
-                      </span>
-                    </span>
-                    <Button
-                      size="sm"
-                      variant={done ? "secondary" : "primary"}
-                      disabled={!unlocked}
-                      icon={done ? "restart" : "play"}
-                      onClick={() => navigate(`plan/${day.day}/${task.id}`)}
-                    >
-                      {done ? "Redo" : "Start"}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      </Card>
-    </li>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">
+                  {i + 1}. {r.title}
+                </span>
+                <span className="block text-xs text-muted">
+                  {task.type === "warmup" ? r.subtitle : `${meta.label} · ${r.targets.wpm} WPM, ${r.targets.accuracy}%`}
+                  {best && ` · best ${best.wpm} WPM`}
+                </span>
+              </span>
+              <Button size="sm" variant={done || !open ? "secondary" : "primary"} disabled={!open} icon={done ? "restart" : "play"} onClick={() => navigate(`plan/${day.day}/${task.id}`)}>
+                {done ? "Redo" : "Start"}
+              </Button>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
   );
 }
 
@@ -196,9 +212,8 @@ export function TaskPage({ day: dayNum, taskId, navigate }: { day: number; taskI
   // resolve once per attempt so text does not change when stats update at the end of a run
   const resolved = useMemo(() => {
     if (!day || !task) return null;
-    const weak = weakKeys(data.keyStats, 5).map((k) => k.key);
-    const r = resolveTask(day, task, weak);
-    return r ? { r, text: generateText({ ...r.request, seed }) } : null;
+    const r = resolveTask(ACTIVE_PLAN, day, task, data.keyStats);
+    return { r, text: generateText({ ...r.request, seed }) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayNum, taskId, seed]);
 
@@ -207,20 +222,20 @@ export function TaskPage({ day: dayNum, taskId, navigate }: { day: number; taskI
       <Card>
         <p>Task not found.</p>
         <Button className="mt-3" onClick={() => navigate("plan")}>
-          Back to plan
+          Back to course
         </Button>
       </Card>
     );
   }
-  if (!isDayUnlocked(data.plan, ACTIVE_PLAN, dayNum)) {
+  if (!isTaskUnlocked(data.plan, ACTIVE_PLAN, day, taskId)) {
     return (
       <Card className="max-w-lg">
         <div className="flex items-center gap-2 font-semibold">
-          <Icon name="lock" /> Day {dayNum} is locked
+          <Icon name="lock" /> This task is locked
         </div>
-        <p className="mt-2 text-sm text-muted">Finish the previous day first.</p>
+        <p className="mt-2 text-sm text-muted">Finish the earlier tasks first.</p>
         <Button className="mt-4" onClick={() => navigate("plan")}>
-          Back to plan
+          Back to course
         </Button>
       </Card>
     );
@@ -231,21 +246,31 @@ export function TaskPage({ day: dayNum, taskId, navigate }: { day: number; taskI
 
   return (
     <div className={typing ? "typing-active" : ""}>
-      <div className="chrome mb-5">
-        <button type="button" onClick={() => navigate("plan")} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
-          <Icon name="chevronLeft" size={16} /> 10-Day Plan
-        </button>
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="chrome mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onClick={() => navigate("plan")} className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+            <Icon name="chevronLeft" size={16} /> Course
+          </button>
+          <ol className="flex items-center gap-1.5" aria-label={`Day ${dayNum} steps`}>
+            {day.tasks.map((t) => (
+              <li
+                key={t.id}
+                aria-label={`${t.title}${isTaskDone(data.plan, dayNum, t.id) ? ", done" : ""}`}
+                aria-current={t.id === taskId ? "step" : undefined}
+                className={cn("h-2 rounded-full transition-all", t.id === taskId ? "w-8 bg-accent" : isTaskDone(data.plan, dayNum, t.id) ? "w-4 bg-ok" : "w-4 bg-border")}
+              />
+            ))}
+          </ol>
+        </div>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="text-xs font-medium tracking-wide text-muted uppercase">
+            <div className="eyebrow">
               Day {day.day}: {day.title}
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">{r.title}</h1>
+            <h1 className="display mt-1 text-2xl font-bold">{r.title}</h1>
             <p className="mt-1 text-sm text-muted">{r.subtitle}</p>
           </div>
-          <Chip tone="accent">
-            <Icon name="target" size={14} /> {r.targets.wpm} WPM, {r.targets.accuracy}%
-          </Chip>
+          {task.type !== "warmup" && <NewKeys keys={day.newKeys} />}
         </div>
       </div>
       <TypingArena
@@ -253,22 +278,27 @@ export function TaskPage({ day: dayNum, taskId, navigate }: { day: number; taskI
         text={text}
         isCode={isCode}
         targets={r.targets}
+        timeLimitSeconds={r.timeLimitSeconds}
+        onExtend={r.timeLimitSeconds ? () => generateText({ ...r.request, seed: newSeed() }) : undefined}
         onTypingChange={setTyping}
         onNew={() => setSeed(newSeed())}
-        onComplete={(res) =>
-          recordSession(res, { kind: "plan", day: dayNum, taskId, lessonId: r.lessonId }, `Day ${dayNum}: ${r.title}`, r.targets)
-        }
+        onComplete={(res) => recordSession(res, { kind: "plan", day: dayNum, taskId }, `Day ${dayNum}: ${r.title}`, r.targets)}
         actions={({ outcome, repeat, restart }) => {
           const upNext = outcome?.passed ? nextTask() : undefined;
+          const tomorrow = outcome?.passed && !upNext && dayNum < ACTIVE_PLAN.days.length ? ACTIVE_PLAN.days[dayNum] : undefined;
           return (
             <>
               {upNext ? (
                 <Button variant="primary" icon="arrowRight" autoFocus data-keep-focus onClick={() => navigate(`plan/${dayNum}/${upNext.id}`)}>
                   Next task
                 </Button>
+              ) : tomorrow ? (
+                <Button variant="primary" icon="arrowRight" autoFocus data-keep-focus onClick={() => navigate(`plan/${tomorrow.day}/${tomorrow.tasks[0].id}`)}>
+                  Start day {tomorrow.day}
+                </Button>
               ) : outcome?.passed ? (
                 <Button variant="primary" icon="calendar" autoFocus data-keep-focus onClick={() => navigate("plan")}>
-                  Back to plan
+                  Back to course
                 </Button>
               ) : (
                 <Button variant="primary" icon="restart" autoFocus data-keep-focus onClick={restart}>
@@ -278,9 +308,9 @@ export function TaskPage({ day: dayNum, taskId, navigate }: { day: number; taskI
               <Button icon="restart" onClick={repeat}>
                 Repeat same text
               </Button>
-              {(upNext || !outcome?.passed) && (
+              {(upNext || tomorrow || !outcome?.passed) && (
                 <Button variant="ghost" onClick={() => navigate("plan")}>
-                  Back to plan
+                  Back to course
                 </Button>
               )}
             </>

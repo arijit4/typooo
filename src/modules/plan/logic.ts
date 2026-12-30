@@ -1,16 +1,15 @@
-import type { PlanProgress, Targets, TextRequest } from "@/core/types";
-import { findLesson } from "@/modules/lessons";
+import type { KeyStats, PlanProgress, Targets, TextRequest } from "@/core/types";
+import { weakKeys } from "@/modules/stats/aggregate";
+import course from "./data/course";
 import type { PlanDay, PlanDef, PlanTask } from "./types";
 
-const modules = import.meta.glob<{ default: PlanDef }>("./data/*.ts", { eager: true });
-
-/** Plans are auto-registered; the first one (by id) is the active plan. */
-export const PLANS: PlanDef[] = Object.values(modules)
-  .map((m) => m.default)
-  .sort((a, b) => a.id.localeCompare(b.id));
-export const ACTIVE_PLAN: PlanDef = PLANS[0];
+export const ACTIVE_PLAN: PlanDef = course;
 
 export const emptyPlanProgress = (): PlanProgress => ({ days: {} });
+
+export const WARMUP_SECONDS = 120;
+/** Finishing the two minutes is the point; this only rejects an idle or mashed run. */
+const WARMUP_TARGETS: Targets = { wpm: 3, accuracy: 50 };
 
 export interface ResolvedTask {
   id: string;
@@ -19,46 +18,54 @@ export interface ResolvedTask {
   subtitle: string;
   request: Omit<TextRequest, "seed">;
   targets: Targets;
-  lessonId?: string;
+  timeLimitSeconds?: number;
 }
 
-export function resolveTask(day: PlanDay, task: PlanTask, weakKeys: string[]): ResolvedTask | null {
+/** Every character taught in days 1..dayNumber. */
+export function learnedKeys(def: PlanDef, dayNumber: number): string {
+  return def.days
+    .filter((d) => d.day <= dayNumber)
+    .map((d) => d.newKeys)
+    .join("");
+}
+
+/**
+ * Keys for the warm-up: the user's weakest among those taught before today,
+ * topped up with the most recently taught keys when there is little data.
+ */
+export function warmupKeys(def: PlanDef, dayNumber: number, stats: KeyStats): { keys: string[]; personal: number } {
+  const known = learnedKeys(def, dayNumber - 1);
+  const weak = weakKeys(stats, 100)
+    .map((w) => (/[A-Z]/.test(w.key) ? w.key.toLowerCase() : w.key))
+    .filter((k) => known.includes(k));
+  const keys = [...new Set(weak)].slice(0, 5);
+  const personal = keys.length;
+  const recent = [...known].reverse().filter((k) => !/[A-Z]/.test(k));
+  for (const k of recent) {
+    if (keys.length >= 4) break;
+    if (!keys.includes(k)) keys.push(k);
+  }
+  return { keys, personal };
+}
+
+export function resolveTask(def: PlanDef, day: PlanDay, task: PlanTask, stats: KeyStats): ResolvedTask {
+  const base = { id: task.id, type: task.type, title: task.title };
   switch (task.type) {
-    case "lesson": {
-      const found = findLesson(task.lessonId);
-      if (!found) return null;
+    case "warmup": {
+      const { keys, personal } = warmupKeys(def, day.day, stats);
+      const list = keys.join(" ").toUpperCase();
       return {
-        id: task.id,
-        type: "lesson",
-        title: task.title ?? found.lesson.title,
-        subtitle: found.level.title,
-        request: found.lesson.text,
-        targets: task.targets ?? found.lesson.targets,
-        lessonId: task.lessonId,
-      };
-    }
-    case "revision": {
-      const keys = weakKeys.length ? weakKeys.join("") : task.fallbackKeys;
-      return {
-        id: task.id,
-        type: "revision",
-        title: task.title,
-        subtitle: weakKeys.length ? `Your weak keys: ${weakKeys.join(" ").toUpperCase()}` : "Warm-up on common trouble keys",
-        request: { kind: "weak", keys, count: task.count ?? 20 },
-        targets: task.targets ?? day.goal,
+        ...base,
+        subtitle: personal ? `Your weakest keys: ${list}` : `Recent keys: ${list}`,
+        request: { kind: "weak", keys: keys.join(""), charset: learnedKeys(def, day.day - 1), count: 60 },
+        targets: WARMUP_TARGETS,
+        timeLimitSeconds: WARMUP_SECONDS,
       };
     }
     case "practice":
-      return {
-        id: task.id,
-        type: "practice",
-        title: task.title,
-        subtitle: "Practice",
-        request: task.text,
-        targets: task.targets ?? day.goal,
-      };
+      return { ...base, subtitle: day.title, request: task.text, targets: task.targets ?? day.goal, timeLimitSeconds: task.timeLimitSeconds };
     case "test":
-      return { id: task.id, type: "test", title: task.title, subtitle: "Graded test", request: task.text, targets: task.targets };
+      return { ...base, subtitle: "Graded test", request: task.text, targets: task.targets };
   }
 }
 
@@ -75,6 +82,13 @@ export function isDayUnlocked(plan: PlanProgress, def: PlanDef, dayNumber: numbe
   if (dayNumber <= 1) return true;
   const prev = def.days.find((d) => d.day === dayNumber - 1);
   return prev ? isDayComplete(plan, prev) : false;
+}
+
+/** Tasks inside a day are done in order, so the warm-up and key drills come first. */
+export function isTaskUnlocked(plan: PlanProgress, def: PlanDef, day: PlanDay, taskId: string): boolean {
+  const i = day.tasks.findIndex((t) => t.id === taskId);
+  if (i < 0 || !isDayUnlocked(plan, def, day.day)) return false;
+  return i === 0 || isTaskDone(plan, day.day, taskId) || isTaskDone(plan, day.day, day.tasks[i - 1].id);
 }
 
 export function currentDay(plan: PlanProgress, def: PlanDef): PlanDay | null {

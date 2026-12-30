@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import App from "@/App";
 
@@ -48,21 +48,26 @@ describe("app smoke", () => {
     await waitFor(() => expect(localStorage.getItem("typewise:v1:history")).toContain("wpm"));
   });
 
-  it("passing a lesson unlocks the next one", async () => {
-    window.location.hash = "#/levels/home-1";
+  it("passing a course task unlocks the next one", async () => {
+    window.location.hash = "#/plan/1/meet";
     render(<App />);
     await waitFor(() => expect(document.querySelector(".tt")).not.toBeNull());
     await typeAll(chars()); // instant typing: very high WPM, 100% accuracy
     await waitFor(() => expect(screen.getByText("Target met")).toBeTruthy());
-    expect(document.body.textContent).toContain("Unlocked");
-    window.location.hash = "#/levels";
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Levels" })).toBeTruthy());
-    expect(screen.getByRole("button", { name: /Reach for G and H$/ })).toBeTruthy(); // unlocked
-    expect(screen.getByRole("button", { name: /Home row words, locked/ })).toBeTruthy(); // still locked
+    fireEvent.click(screen.getByRole("button", { name: "Next task" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Add D K" })).toBeTruthy());
+  });
+
+  it("shows the key that was actually typed when it is wrong", async () => {
+    window.location.hash = "#/plan/1/meet";
+    render(<App />);
+    await waitFor(() => expect(document.querySelector(".tt")).not.toBeNull());
+    await typeAll("q");
+    expect(document.querySelector(".tt-c.bad")?.getAttribute("data-typed")).toBe("q");
   });
 
   it("renders every page without crashing", async () => {
-    for (const route of ["levels", "plan", "plan/1/a", "progress", "settings", "about", "levels/code-3"]) {
+    for (const route of ["levels", "plan", "plan/1/meet", "plan/2/warmup", "progress", "settings", "about"]) {
       window.location.hash = `#/${route}`;
       const { unmount } = render(<App />);
       await waitFor(() => expect(document.querySelector("main")).not.toBeNull());
@@ -71,7 +76,7 @@ describe("app smoke", () => {
     }
   });
 
-  it("uses a navigation drawer and fits the practice controls into its layout", async () => {
+  it("keeps the navigation pane visible and fits the practice controls into its layout", async () => {
     window.location.hash = "#/practice";
     render(<App />);
     await waitFor(() => expect(document.querySelector(".tt")).not.toBeNull());
@@ -91,17 +96,14 @@ describe("app smoke", () => {
     expect(screen.getByRole("button", { name: "50" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("group", { name: "Time limit" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByRole("button", { name: "Open navigation" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const nav = () => within(screen.getByRole("navigation", { name: "Main" }));
+    expect(screen.queryByRole("button", { name: "Open navigation" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Levels" })).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: "About" }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "About typooo" })).toBeTruthy());
+    fireEvent.click(nav().getByRole("link", { name: "About" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "typooo" })).toBeTruthy());
     expect(screen.getByText(/typooo does not send them anywhere/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    fireEvent.click(screen.getByRole("link", { name: "Practice" }));
+    fireEvent.click(nav().getByRole("link", { name: "Practice" }));
     await waitFor(() => expect(document.querySelector(".kb")).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Hands" }));
     expect(document.querySelector(".kb")?.parentElement?.className).toContain("w-full");
@@ -141,7 +143,7 @@ describe("app smoke", () => {
     render(<App />);
     await waitFor(() => screen.getByRole("tablist"));
     fireEvent.click(screen.getByRole("button", { name: "Dark" }));
-    await waitFor(() => expect(document.documentElement.style.getPropertyValue("--surface-2")).toBe("#23272f"));
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue("--surface-2")).toBe("#1e2236"));
     fireEvent.click(screen.getByRole("button", { name: /Ocean/ }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe("ocean"));
     for (const name of ["Practice", "Guidance", "Sound", "Progress and Data"]) {

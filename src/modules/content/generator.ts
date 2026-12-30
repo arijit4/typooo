@@ -21,7 +21,11 @@ const WRAPS: [string, string][] = [
 function wordPool(req: TextRequest): string[] {
   const [min, max] = req.wordLen ?? [2, 10];
   const set = req.charset ? new Set(req.charset) : null;
-  const ok = (w: string) => w.length >= min && w.length <= max && (!set || [...w].every((c) => set.has(c)));
+  const ok = (w: string) =>
+    w.length >= min &&
+    w.length <= max &&
+    (!set || [...w].every((c) => set.has(c))) &&
+    (!req.initials || req.initials.includes(w[0]));
   let pool = [...(req.extraWords ?? []), ...WORDS].filter(ok);
   pool = [...new Set(pool)];
   if (req.focus) {
@@ -53,16 +57,24 @@ function drill(req: TextRequest, rng: Rng, count: number): string[] {
   return Array.from({ length: count }, () => drillToken(rng, chars, focus, randInt(rng, min, max)));
 }
 
-function numberToken(rng: Rng, len: [number, number]): string {
+/** When `allowed` is given, only its digits and separators (. : $) are used. */
+function numberToken(rng: Rng, len: [number, number], allowed?: string): string {
+  const can = (c: string) => !allowed || allowed.includes(c);
+  let pool = [..."0123456789"].filter(can);
+  if (!pool.length) pool = [..."0123456789"];
   const digits = (n: number) => {
     let s = "";
-    for (let i = 0; i < n; i++) s += randInt(rng, i === 0 && n > 1 ? 1 : 0, 9);
+    for (let i = 0; i < n; i++) {
+      const lead = i === 0 && n > 1 ? pool.filter((d) => d !== "0") : pool;
+      s += pick(rng, lead.length ? lead : pool);
+    }
     return s;
   };
   const roll = rng();
-  if (len[1] >= 3 && roll < 0.12) return `${digits(1)}.${digits(randInt(rng, 1, 2))}`;
-  if (len[1] >= 4 && roll < 0.22) return `${randInt(rng, 1, 12)}:${String(randInt(rng, 0, 59)).padStart(2, "0")}`;
-  if (len[1] >= 4 && roll < 0.3) return `$${digits(randInt(rng, 2, 3))}.${digits(2)}`;
+  if (len[1] >= 3 && roll < 0.12 && can(".")) return `${digits(1)}.${digits(randInt(rng, 1, 2))}`;
+  if (len[1] >= 4 && roll >= 0.12 && roll < 0.22 && can(":") && pool.length === 10)
+    return `${randInt(rng, 1, 12)}:${String(randInt(rng, 0, 59)).padStart(2, "0")}`;
+  if (len[1] >= 4 && roll >= 0.22 && roll < 0.3 && can("$") && can(".")) return `$${digits(randInt(rng, 2, 3))}.${digits(2)}`;
   return digits(randInt(rng, len[0], len[1]));
 }
 
@@ -91,9 +103,11 @@ function decorate(rng: Rng, word: string, req: TextRequest): string {
 function wordsText(req: TextRequest, rng: Rng): string {
   const count = req.count ?? 25;
   let pool = wordPool(req);
-  if (pool.length < 12) {
+  // Early in the course few real words exist, so pad with short drill tokens.
+  const hasFocus = (w: string) => [...w].some((c) => req.focus!.includes(c));
+  if (pool.length < 12 || (req.focus && pool.filter(hasFocus).length < 10)) {
     const letters = [...(req.charset ?? LETTERS)].filter((c) => /[a-z]/.test(c)).join("") || LETTERS;
-    pool = [...pool, ...drill({ ...req, charset: letters }, rng, 40)];
+    pool = [...pool, ...drill({ ...req, charset: letters, wordLen: [2, 4] }, rng, 24)];
   }
   const out: string[] = [];
   let prev = "";
@@ -101,7 +115,7 @@ function wordsText(req: TextRequest, rng: Rng): string {
     let w = pick(rng, pool);
     for (let tries = 0; tries < 3 && w === prev; tries++) w = pick(rng, pool);
     prev = w;
-    if (req.digits && rng() < req.digits) out.push(numberToken(rng, [1, 4]));
+    if (req.digits && rng() < req.digits) out.push(numberToken(rng, [1, 4], /\d/.test(req.charset ?? "") ? req.charset : undefined));
     else out.push(decorate(rng, w, req));
   }
   return out.join(" ");
@@ -109,26 +123,28 @@ function wordsText(req: TextRequest, rng: Rng): string {
 
 function weakText(req: TextRequest, rng: Rng): string {
   const count = req.count ?? 25;
-  const keys = [...(req.keys ?? "")].filter((k) => k.trim());
+  const allowed = req.charset;
+  const can = (c: string) => !allowed || allowed.includes(c);
+  const keys = [...(req.keys ?? "")].filter((k) => k.trim() && can(k));
   if (keys.length === 0) return wordsText({ ...req, kind: "words" }, rng);
-  const letters = keys.map((k) => k.toLowerCase()).filter((k) => /[a-z]/.test(k));
+  const letters = [...new Set(keys.map((k) => k.toLowerCase()).filter((k) => /[a-z]/.test(k)))];
   const others = keys.filter((k) => !/[a-z]/i.test(k));
-  const withLetter = WORDS.filter((w) => letters.some((l) => w.includes(l)) && w.length <= 8);
+  const base = [...LETTERS].filter(can);
+  const fill = base.length ? base : [...LETTERS];
+  const known = WORDS.filter((w) => w.length <= 8 && [...w].every(can));
   const out: string[] = [];
   for (let i = 0; i < count; i++) {
-    const useOther = others.length > 0 && (letters.length === 0 || rng() < 0.35);
-    if (useOther) {
+    if (others.length > 0 && (letters.length === 0 || rng() < 0.35)) {
       const k = pick(rng, others);
-      const l = () => pick(rng, [...LETTERS]);
+      const l = () => pick(rng, fill);
       out.push(pick(rng, [`${k}${l()}${k}`, `${l()}${k}${l()}`, `${k}${k}${l()}`, `${l()}${l()}${k}`]));
-    } else if (withLetter.length >= 8) {
-      let w = pick(rng, withLetter);
-      const preferred = withLetter.filter((x) => x.includes(pick(rng, letters)));
-      if (preferred.length) w = pick(rng, preferred);
-      out.push(w);
-    } else {
-      out.push(drillToken(rng, [...LETTERS], letters, randInt(rng, 3, 5)));
+      continue;
     }
+    const target = pick(rng, letters);
+    const preferred = known.filter((w) => w.includes(target));
+    let word = preferred.length >= 4 ? pick(rng, preferred) : drillToken(rng, fill, [target], randInt(rng, 3, 5));
+    if (allowed && can(word[0].toUpperCase()) && rng() < 0.15) word = word[0].toUpperCase() + word.slice(1);
+    out.push(word);
   }
   return out.join(" ");
 }
@@ -163,13 +179,24 @@ export function generateText(req: TextRequest): string {
       return wordsText(req, rng);
     case "weak":
       return weakText(req, rng);
+    case "phrases": {
+      const pool = req.pool ?? [];
+      const count = req.count ?? 10;
+      const out: string[] = [];
+      let bag: string[] = [];
+      while (pool.length && out.length < count) {
+        if (!bag.length) bag = shuffle(rng, pool);
+        out.push(bag.pop()!);
+      }
+      return out.join(" ");
+    }
     case "numbers": {
       const len = req.wordLen ?? [1, 4];
       const count = req.count ?? 20;
       const parts: string[] = [];
       for (let i = 0; i < count; i++) {
         if (req.digits !== undefined && rng() > req.digits) parts.push(pick(rng, WORDS.filter((w) => w.length <= 4)));
-        else parts.push(numberToken(rng, len));
+        else parts.push(numberToken(rng, len, req.charset));
       }
       return parts.join(" ");
     }

@@ -13,8 +13,8 @@ export function Button({
   ...rest
 }: ComponentProps<"button"> & { variant?: Variant; icon?: IconName; size?: "sm" | "md" }) {
   const styles: Record<Variant, string> = {
-    primary: "bg-accent text-accent-fg hover:brightness-110 border-transparent",
-    secondary: "bg-surface text-fg border-border hover:bg-surface-2",
+    primary: "keycap keycap-accent bg-accent text-accent-fg hover:brightness-110 border-transparent",
+    secondary: "keycap bg-surface text-fg border-border hover:bg-surface-2",
     ghost: "bg-transparent text-muted border-transparent hover:bg-surface-2 hover:text-fg",
     danger: "bg-transparent text-error border-error/40 hover:bg-error/10",
   };
@@ -23,7 +23,7 @@ export function Button({
       type="button"
       {...rest}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl border font-medium transition disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-xl border font-semibold transition disabled:opacity-50",
         size === "sm" ? "h-8 px-3 text-sm" : "h-10 px-4 text-sm",
         styles[variant],
         className,
@@ -37,7 +37,7 @@ export function Button({
 
 export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={cn("rounded-2xl border border-border bg-surface p-5", className)}>
+    <div {...rest} className={cn("panel p-5 sm:p-6", className)}>
       {children}
     </div>
   );
@@ -169,7 +169,7 @@ export function Stat({ label, value, unit, tone }: { label: string; value: React
       <div className="text-xs font-medium tracking-wide text-muted uppercase">{label}</div>
       <div
         className={cn(
-          "mt-1 text-3xl font-semibold tabular-nums",
+          "display mt-1 text-3xl font-bold tabular-nums",
           tone === "ok" && "text-ok",
           tone === "error" && "text-error",
           tone === "accent" && "text-accent",
@@ -217,7 +217,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="display text-3xl font-bold">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions}

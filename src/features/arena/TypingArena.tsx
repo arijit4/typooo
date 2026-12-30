@@ -53,7 +53,7 @@ export function TypingArena({
   const [tick, bump] = useReducer((n: number) => n + 1, 0);
   const [result, setResult] = useState<SessionResult | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [flashAt, setFlashAt] = useState<number | null>(null);
+  const [blocked, setBlocked] = useState<{ at: number; char: string } | null>(null);
 
   const session = useMemo(
     () => new TypingSession(text, { errorBehavior: settings.errorBehavior, autoIndent: isCode && settings.autoIndent }),
@@ -75,7 +75,7 @@ export function TypingArena({
   useEffect(() => {
     setResult(null);
     setOutcome(null);
-    setFlashAt(null);
+    setBlocked(null);
     setTyping(false);
   }, [session, setTyping]);
 
@@ -85,6 +85,7 @@ export function TypingArena({
     session.reset();
     setResult(null);
     setOutcome(null);
+    setBlocked(null);
     setTyping(false);
     bump();
   }, [session, setTyping]);
@@ -148,6 +149,7 @@ export function TypingArena({
       if (e.key === "Backspace") {
         e.preventDefault();
         sound.unlock();
+        setBlocked(null);
         if (s.backspace(now)) sound.play("back");
         bump();
         return;
@@ -169,10 +171,7 @@ export function TypingArena({
       const res = s.input(ch, now);
       if (res === "ignored") return;
       sound.play(res === "incorrect" || res === "blocked" ? "error" : ch === " " ? "space" : ch === "\n" ? "enter" : "key");
-      if (res === "incorrect" && s.options.errorBehavior === "block") {
-        setFlashAt(pos);
-        window.setTimeout(() => setFlashAt(null), 200);
-      }
+      setBlocked(res === "incorrect" && s.options.errorBehavior === "block" ? { at: pos, char: ch } : null);
       setTyping(true);
       bump();
       finishIfDone(res);
@@ -251,19 +250,19 @@ export function TypingArena({
         />
       ) : (
         <>
-          <div className={compact ? "shrink-0 rounded-2xl border border-border bg-surface px-4 py-3 sm:px-6 sm:py-4" : "rounded-2xl border border-border bg-surface px-5 py-6 sm:px-8 sm:py-8"}>
-            <div className={compact ? "mb-2 flex h-6 items-center justify-between text-sm text-muted" : "mb-3 flex h-6 items-center justify-between text-sm text-muted"} aria-live="off">
+          <div className={compact ? "panel flex flex-1 flex-col justify-center px-5 py-4 sm:px-10" : "panel px-5 py-6 sm:px-9 sm:py-8"}>
+            <div className={"mb-4 flex h-9 items-center justify-between text-sm text-muted"} aria-live="off">
               <div className="flex items-center gap-5 tabular-nums">
                 {showLive ? (
                   <>
                     <span>
-                      <span className="text-xl font-semibold text-accent">{Math.round(m.wpm)}</span> wpm
+                      <span className="display text-2xl font-bold text-accent">{Math.round(m.wpm)}</span> wpm
                     </span>
                     <span>
-                      <span className="text-xl font-semibold text-fg">{Math.round(m.accuracy)}</span>% acc
+                      <span className="display text-2xl font-bold text-fg">{Math.round(m.accuracy)}</span>% acc
                     </span>
                     <span>
-                      <span className={`text-xl font-semibold ${m.errors ? "text-error" : "text-fg"}`}>{m.errors}</span> errors
+                      <span className={`display text-2xl font-bold ${m.errors ? "text-error" : "text-fg"}`}>{m.errors}</span> errors
                     </span>
                   </>
                 ) : (
@@ -275,7 +274,7 @@ export function TypingArena({
                   {Math.min(session.position, session.length)}/{session.length}
                 </div>
               ) : (
-                <div className="tabular-nums" aria-label={remainingSeconds === "∞" ? "Infinite test" : "Time remaining"}>
+                <div className="display text-3xl font-bold text-accent tabular-nums" aria-label={remainingSeconds === "∞" ? "Infinite test" : "Time remaining"}>
                   {remainingSeconds === "∞" ? remainingSeconds : `${remainingSeconds}s`}
                 </div>
               )}
@@ -288,7 +287,7 @@ export function TypingArena({
                 caretStyle={settings.caretStyle}
                 smooth={settings.smoothCaret}
                 lines={lines}
-                flashAt={flashAt}
+                blocked={blocked}
               />
             </div>
 
@@ -312,7 +311,7 @@ export function TypingArena({
                   <kbd className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono">Tab</kbd> fills indentation
                 </span>
               )}
-              {targets && (
+              {targets && targets.accuracy > 50 && (
                 <span className="ml-auto inline-flex items-center gap-1.5">
                   <Icon name="target" size={14} /> Goal {targets.wpm} WPM, {targets.accuracy}% accuracy
                 </span>

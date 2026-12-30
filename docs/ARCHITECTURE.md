@@ -18,8 +18,8 @@ src/
   modules/
     engine/                TypingSession, metrics            (+ tests)
     content/               word/sentence/paragraph lists, code packs (data/code/*), text generator
-    lessons/               level definitions (data/*), unlock logic (+ tests)
-    plan/                  10-day plan (data/*), task resolution, day unlock logic (+ tests)
+    lessons/               legacy level definitions, no longer routed (+ tests)
+    plan/                  20-day course (data/*), warm-up keys, task and day unlock logic (+ tests)
     streak/                activity log, streak math (+ tests), calendar UI
     sound/                 packs (data/*), synth renderer, low-latency WebAudio player
     fingerGuide/           layouts (data/*), finger map, Keyboard, Hands, FingerGuide
@@ -29,7 +29,7 @@ src/
   app/                     store (hydration + persistence), session recording, router, shell, icons, UI kit
   features/
     arena/                 TypingArena (input, caret, summary) - bridges engine, sound, guide
-    pages/                 Practice, Levels/Lesson, Plan/Task
+    pages/                 Practice, Course/Task
 ```
 
 ## Data models (`core/types.ts`)
@@ -40,7 +40,7 @@ src/
 | `TextRequest` | `{ kind, seed, count, wordLen, charset, capitals, digits, punctuation, lang, keys, text }` - everything needed to generate practice text |
 | `LevelDef` | `{ id, order, title, summary, charset, lessons: LessonDef[] }` |
 | `LessonDef` | `{ id, title, description, text: TextRequest, targets: { wpm, accuracy } }` |
-| `PlanDay` | `{ day, title, focus, goal: { wpm, accuracy }, tasks: PlanTask[] }`; task = lesson ref, weak-key revision, practice or final test |
+| `PlanDay` | `{ day, title, focus, phase, newKeys, goal, tasks: PlanTask[] }`; task = weak-key warm-up, practice or graded test |
 | `ThemeDef` | `{ id, name, mode, tokens: { bg, surface, surface2, border, fg, muted, accent, accentFg, ok, error } }` |
 | `SoundPack` | `{ id, name, down: Layer[], up?: Layer[], space/enter/back voicing }`, synthesized at runtime, no audio files |
 | `KeyboardLayout` | `{ id, name, rows: [{ base, shift }] x 4 }`; finger map is positional so it works for any layout |

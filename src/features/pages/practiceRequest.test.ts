@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ACTIVE_PLAN } from "@/modules/plan/logic";
 import { DEFAULT_SETTINGS } from "@/modules/settings/schema";
 import { buildPracticeRequest, practiceCharset } from "./practiceRequest";
 
@@ -13,15 +14,15 @@ describe("buildPracticeRequest", () => {
     expect(buildPracticeRequest(settings, 7, "asdfjkl")).toMatchObject({ kind: "words", count: 25, charset: "asdfjkl", seed: 7 });
   });
 
-  it("limits practice to passed lesson keys and keeps bottom-row keys locked", () => {
-    const passedIds = ["home-1", "home-2", "home-3", "top-1", "top-2", "top-3"];
-    const progress = {
-      lessons: Object.fromEntries(passedIds.map((id) => [id, { bestWpm: 10, bestAccuracy: 95, attempts: 1, passed: true }])),
-    };
-    const charset = practiceCharset(progress);
+  it("limits practice to the keys of completed course days", () => {
+    const done = { done: true, wpm: 20, accuracy: 95, at: 1 };
+    const days = Object.fromEntries(
+      ACTIVE_PLAN.days.slice(0, 7).map((d) => [d.day, { tasks: Object.fromEntries(d.tasks.map((t) => [t.id, done])) }]),
+    );
+    const charset = practiceCharset({ days });
 
-    expect(charset).toContain("qwertyuiop");
+    for (const key of "qwertyui") expect(charset).toContain(key === "q" ? "w" : key);
     expect(charset).not.toMatch(/[zxcvbnm]/);
-    expect(practiceCharset({ lessons: {} })).not.toMatch(/[zxcvbnm]/);
+    expect(practiceCharset({ days: {} })).toBe("asdfjkl");
   });
 });

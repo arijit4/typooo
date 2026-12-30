@@ -22,16 +22,16 @@
    Values are overwritten at runtime by the active theme (see modules/themes).
    These defaults match the "light" theme so there is no flash before hydration. */
 :root {
-  --bg: #f6f6f3;
+  --bg: #eef0f8;
   --surface: #ffffff;
-  --surface-2: #eeeee9;
-  --border: #deded7;
-  --fg: #1c1e22;
-  --muted: #6b6f78;
-  --accent: #3b5bdb;
+  --surface-2: #e8eaf5;
+  --border: #d8dbec;
+  --fg: #161a2e;
+  --muted: #585e7d;
+  --accent: #4f46e5;
   --accent-fg: #ffffff;
-  --ok: #1f8a4c;
-  --error: #d03a2f;
+  --ok: #0d8259;
+  --error: #d1344b;
 
   --font-ui: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-typing: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
@@ -76,7 +76,11 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(60rem 30rem at 8% -8%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(48rem 28rem at 100% 0%, color-mix(in oklab, var(--ft-index) 13%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
@@ -115,6 +119,57 @@ input[type="range"] {
   border: 0;
 }
 
+/* ---- surfaces ----------------------------------------------------------- */
+.panel {
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow:
+    0 1px 0 color-mix(in oklab, #fff 8%, transparent) inset,
+    0 18px 40px -28px color-mix(in oklab, #05061a 55%, transparent);
+}
+.display {
+  font-family: var(--font-typing);
+  letter-spacing: -0.035em;
+}
+.eyebrow {
+  font-family: var(--font-typing);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* a pressable key: raised edge that sinks on click */
+.keycap {
+  box-shadow: 0 3px 0 color-mix(in oklab, var(--edge, var(--border)) 100%, transparent);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    filter 0.15s ease,
+    background-color 0.15s ease;
+}
+.keycap:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--edge, var(--border));
+}
+.keycap-accent {
+  --edge: color-mix(in oklab, var(--accent) 65%, #000);
+}
+.kbd {
+  display: inline-grid;
+  min-width: 1.9em;
+  place-items: center;
+  padding: 0.15em 0.45em;
+  border: 1px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--font-typing);
+  font-weight: 600;
+}
+
 /* ---- typing surface ----------------------------------------------------- */
 .tt {
   font-family: var(--font-typing);
@@ -137,15 +192,29 @@ input[type="range"] {
   color: var(--fg);
   opacity: 1;
 }
+/* A wrong keystroke shows the key that was pressed, painted over the expected
+   character so the line never reflows. */
 .tt-c.bad {
-  color: var(--error);
-  opacity: 1;
-  background: color-mix(in oklab, var(--error) 16%, transparent);
+  position: relative;
+  color: transparent;
+  background: color-mix(in oklab, var(--error) 18%, transparent);
   border-radius: 3px;
+}
+.tt-c.bad::after {
+  content: attr(data-typed);
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 1.2;
+  white-space: pre;
+  color: var(--error);
+}
+.tt-c.bad .tt-nl {
+  visibility: hidden;
 }
 .tt-c.flash {
   animation: shake 0.18s ease;
-  color: var(--error);
 }
 .tt-nl {
   display: inline-block;
@@ -251,9 +320,10 @@ input[type="range"] {
   flex: 1 1 0;
   min-width: 0;
   height: clamp(26px, 3.1vw, 44px);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface-2);
   border: 1px solid var(--border);
+  border-bottom-width: 3px;
   color: var(--muted);
   font-size: clamp(8px, 0.95vw, 13px);
   font-family: var(--font-ui);
